@@ -55,6 +55,12 @@ export function Admin() {
               ["version", health?.version ?? "—"],
               ["environment", health?.environment ?? "—"],
               ["database", health ? (health.database ? "connected" : "down") : "—"],
+              [
+                "ingestion",
+                health?.ingestion
+                  ? `${health.ingestion.live}/${health.ingestion.workers} workers live`
+                  : "—",
+              ],
               ["signed in as", user?.email ?? "—"],
               ["role", user?.role ?? "—"],
             ].map(([label, value]) => (

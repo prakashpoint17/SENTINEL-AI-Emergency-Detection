@@ -51,6 +51,12 @@ class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:4b"
 
+    # Ingestion (milestone 2). Disabled in tests so no worker threads run.
+    ingest_enabled: bool = True
+    ring_capacity: int = 60
+    preview_fps: int = 8
+    reconnect_max_seconds: int = 20
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

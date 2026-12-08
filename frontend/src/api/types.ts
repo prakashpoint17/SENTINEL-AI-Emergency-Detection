@@ -61,4 +61,5 @@ export interface Health {
   version: string;
   environment: string;
   database: boolean;
+  ingestion?: { workers: number; live: number };
 }

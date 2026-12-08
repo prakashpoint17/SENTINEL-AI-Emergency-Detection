@@ -52,6 +52,17 @@ npm run dev
 Open http://localhost:5173. Vite proxies `/api` and `/health` to port 8000, so
 there is no CORS setup to remember.
 
+### Simulated cameras (no hardware, no downloads)
+
+```powershell
+uv run python scripts/make_demo_clips.py     # 5 synthetic clips -> data/samples
+uv run python scripts/register_samples.py    # registers CAM-SIM-* file cameras
+```
+
+The wall then streams those clips through the real ingestion pipeline. Replace any
+`data/samples/<kind>/*.mp4` with recorded footage later; the registry entry keeps
+working. See `docs/INGESTION.md` for states, backoff and the preview protocol.
+
 ## Tests
 
 ```powershell

@@ -9,8 +9,8 @@ Free-tier build, no AWS. One milestone at a time: implement, test, report.
 | 0 | Bootstrap | uv env, config, repo layout, skills, `.env` | ✅ done |
 | 1 | Foundation | JWT auth, RBAC, audit trail, camera registry, encrypted credentials, tests | ✅ done |
 | — | Console shell | design system, login, camera wall, registry UI, alerts, admin | ✅ done (early slice of 6) |
-| 2 | Ingestion | RTSP/file/webcam adapters, ring buffer, reconnect, health, frame preview over WS | ⏳ next |
-| 3 | Detection core | plugin registry, shared perception (YOLOv8n + pose + ByteTrack), fire/smoke plugin, incident FSM | ⏳ |
+| 2 | Ingestion | RTSP/file/webcam adapters, ring buffer, reconnect, health, frame preview over WS | ✅ done |
+| 3 | Detection core | plugin registry, shared perception (YOLOv8n + pose + ByteTrack), fire/smoke plugin, incident FSM | ⏳ next |
 | 4 | Detectors | fall, accident, panic, violence baseline; stage-2/3 verification; dedup | ⏳ |
 | 5 | Alerts & evidence | severity routing, Telegram/ntfy/email, 10 s clip, acknowledge/escalate workflow | ⏳ |
 | 6 | Dashboard | camera wall, incident drawer, map, history, analytics, PDF reports | ⏳ |
@@ -39,6 +39,27 @@ Free-tier build, no AWS. One milestone at a time: implement, test, report.
 - Browser-verified: create returns 201 with a masked URL, duplicate name shows the
   conflict inline, responder sees a read-only registry, no console errors.
 
+## Milestone 2 — what is implemented
+
+- One reader thread per enabled camera; exactly one decode feeds all consumers.
+- Bounded ring buffer per camera (60 frames default), thread-safe, newest-frame read.
+- Sources: RTSP (FFmpeg + TCP + timeouts), recorded file with optional loop, webcam.
+- Reconnect with capped exponential backoff; a non-looping file ends cleanly.
+- Reconcile loop: create / edit / disable / delete in the registry takes effect
+  within 3 s without restarting the API.
+- Health: per-camera state, measured fps, frame count, reconnects, last frame age;
+  `last_seen_at` written at most every 10 s.
+- `GET /api/v1/cameras/{id}/status`, `/frame` (JPEG), and a WebSocket preview that
+  authenticates with its first message so tokens stay out of URLs.
+- Wall tiles now render the live preview; the cameras page still lists the registry.
+- 44 tests total (+14): ring eviction, file EOF/loop, missing file, worker pacing and
+  stop, supervisor config-change restart, status/gating, WS auth and frame delivery.
+
+## Milestone 3 — next
+
+Plugin registry + shared perception pass (YOLOv8n, pose model, ByteTrack), fire/smoke
+plugin with temporal flicker rejection, incident state machine and incident tables.
+
 ## Free-tier substitutions
 
 | Original | Used here | Why |
@@ -52,7 +73,8 @@ Free-tier build, no AWS. One milestone at a time: implement, test, report.
 
 ## Next actions
 
-1. Milestone 2: source adapters + ring buffer + MediaMTX demo stream; replace the
-   wall's "PREVIEW PENDING" tiles with the WebSocket frame preview.
-2. Install `ultralytics` + `onnxruntime` and export `yolov8n` / `yolov8n-pose` to ONNX INT8.
-3. Decide the demo video inventory (4 clips: fire, fall, crash, fight).
+1. Milestone 3: install `ultralytics` + `onnxruntime`, export `yolov8n` and
+   `yolov8n-pose` to ONNX INT8, build the plugin registry and shared perception pass.
+2. Wire the fire/smoke plugin to the ring buffer and add incident tables + FSM.
+3. User-supplied footage: drop real clips into `data/samples/<kind>/` (same layout),
+   then rerun `scripts/register_samples.py`.
