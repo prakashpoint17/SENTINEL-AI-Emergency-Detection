@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from app.ingest.frame import Frame
 from app.ingest.ring import FrameRing
-from app.ingest.source import SourceError, build_source
+from app.ingest.source import SourceError, build_source, redact
 from app.ingest.spec import CameraSpec
 from app.ingest.supervisor import IngestionSupervisor
 from app.ingest.worker import STATE_LIVE, STATE_STOPPED, CameraWorker
@@ -68,6 +68,15 @@ def test_missing_file_raises_source_error(tmp_path):
 def test_screen_source_is_rejected():
     with pytest.raises(SourceError):
         build_source("screen", "screen://0")
+
+
+def test_redact_strips_passwords_from_urls():
+    assert (
+        redact("cannot open source: rtsp://admin:s3cret@10.0.0.5:554/stream1")
+        == "cannot open source: rtsp://admin:***@10.0.0.5:554/stream1"
+    )
+    assert redact("plain message with no url") == "plain message with no url"
+    assert redact("file:///data/samples/x.mp4") == "file:///data/samples/x.mp4"
 
 
 class FakeSource:

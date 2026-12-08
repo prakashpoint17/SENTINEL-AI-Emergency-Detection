@@ -13,7 +13,7 @@ from collections import deque
 
 from app.ingest.frame import Frame
 from app.ingest.ring import FrameRing
-from app.ingest.source import FrameSource, SourceFactory, build_source
+from app.ingest.source import FrameSource, SourceFactory, build_source, redact
 from app.ingest.spec import CameraSpec
 
 STATE_STARTING = "starting"
@@ -102,7 +102,7 @@ class CameraWorker(threading.Thread):
                     self.spec.source_type, self.spec.url, loop=self.spec.loop
                 )
             except Exception as exc:  # noqa: BLE001 - every failure is reportable
-                self._set_state(STATE_ERROR, str(exc))
+                self._set_state(STATE_ERROR, redact(str(exc)))
                 if self._wait(backoff):
                     break
                 backoff = min(backoff * 2, self._max_backoff)
@@ -114,7 +114,7 @@ class CameraWorker(threading.Thread):
             try:
                 self._pump(source)
             except Exception as exc:  # noqa: BLE001 - decoder errors are routine
-                error = str(exc)
+                error = redact(str(exc))
             finally:
                 source.close()
 

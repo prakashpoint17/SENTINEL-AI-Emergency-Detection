@@ -7,6 +7,7 @@ the backend, so no GUI libraries are needed (and the wheel is smaller).
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
@@ -25,6 +26,18 @@ READ_TIMEOUT_MS = 5_000
 
 class SourceError(RuntimeError):
     """The source cannot be opened at all (bad URL, missing file, no device)."""
+
+
+_CREDENTIALS = re.compile(r"(?P<scheme>\w+://)(?P<user>[^:/@\s]+):(?P<secret>[^@/\s]+)@")
+
+
+def redact(text: str) -> str:
+    """Strip passwords from URLs before they reach logs or the status API.
+
+    OpenCV echoes the capture target back in its own error strings, so the
+    decrypted password would otherwise leak to every camera:read client.
+    """
+    return _CREDENTIALS.sub(lambda m: f"{m['scheme']}{m['user']}:***@", text)
 
 
 class FrameSource(Protocol):
@@ -57,7 +70,7 @@ def _open_capture(target: str | int, *, rtsp: bool) -> cv2.VideoCapture:
         capture = cv2.VideoCapture(target)
     if not capture.isOpened():
         capture.release()
-        raise SourceError(f"cannot open source: {target}")
+        raise SourceError(f"cannot open source: {redact(str(target))}")
     return capture
 
 
@@ -72,7 +85,7 @@ class VideoSource:
         try:
             self._capture = _open_capture(target, rtsp=rtsp)
         except cv2.error as exc:
-            raise SourceError(str(exc)) from exc
+            raise SourceError(redact(str(exc))) from exc
 
     def read(self) -> Image | None:
         ok, frame = self._capture.read()
