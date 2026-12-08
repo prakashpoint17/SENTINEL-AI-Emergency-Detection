@@ -60,10 +60,33 @@ class Settings(BaseSettings):
     # Detection (milestone 3). Checkpoints load lazily on the first frame.
     fire_model_path: Path = BASE_DIR / "backend" / "models" / "fire" / "joint_yolo.pt"
     fire_model_name: str = "wildfire-edge-sentinel/joint_yolo"
-    fire_imgsz: int = 960
+    fire_imgsz: int = 640
     fire_confidence: float = 0.40
     smoke_confidence: float = 0.40
     detection_device: str = "cpu"
+
+    # Milestone 4 detectors. All are community pretrained checkpoints downloaded
+    # by scripts/download_detection_models.py, never trained in this repository.
+    fall_model_dir: Path = BASE_DIR / "backend" / "models" / "fall" / "nano"
+    fall_model_name: str = "simuletic/fall-detector-dfine-nano"
+    fall_confidence: float = 0.50
+    fall_min_interval_seconds: float = 1.0
+
+    violence_model_path: Path = (
+        BASE_DIR / "backend" / "models" / "violence" / "final_x3d_realtime.pt"
+    )
+    violence_model_name: str = "visionlab-ai/school-violence-x3d-m"
+    violence_confidence: float = 0.40
+    violence_num_frames: int = 16
+    violence_frame_size: int = 224
+    violence_classify_interval_seconds: float = 6.0
+    violence_hold_seconds: float = 10.0
+
+    accident_model_path: Path = BASE_DIR / "backend" / "models" / "accident" / "epoch61.pt"
+    accident_model_name: str = "enos/traffic-accident-yolo11x"
+    accident_confidence: float = 0.35
+    accident_imgsz: int = 640
+    accident_min_interval_seconds: float = 3.0
 
     # Temporal verification, separate from inference.
     detection_confirm_hits: int = 3

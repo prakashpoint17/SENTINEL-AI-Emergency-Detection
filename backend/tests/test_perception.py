@@ -53,6 +53,29 @@ class ExplodingDetector(FakeDetector):
         raise RuntimeError("model exploded")
 
 
+class SlowDetector(FakeDetector):
+    """A heavy plugin that declares its own cadence (e.g. YOLO11x accident)."""
+
+    module_key = "fall"
+    name = "slow fall"
+    min_interval_seconds = 1.0
+    structural_verification = False
+
+    def detect(self, frame: Frame, *, observed_at: datetime | None = None) -> list[Detection]:
+        self.calls += 1
+        return [
+            Detection(
+                camera_id=frame.camera_id,
+                event_type="fall",
+                confidence=0.9,
+                bounding_boxes=(BoundingBox(0.1, 0.1, 0.5, 0.5),),
+                timestamp=observed_at or datetime.now(UTC),
+                model_name=self.name,
+                model_version=self.version,
+            )
+        ]
+
+
 class FakeIngest:
     def __init__(self, rings: dict[str, FrameRing]) -> None:
         self._rings = rings
@@ -182,6 +205,27 @@ def test_repeat_frame_is_not_processed_twice(client):
     assert first == 1
     assert second == 0
     assert detector.calls == 1
+
+
+def test_module_interval_limits_heavy_plugins(client):
+    camera = _camera(modules={"fall": True})
+    ring = FrameRing()
+    detector = SlowDetector()
+    registry = PluginRegistry()
+    registry.register(detector)
+    supervisor = PerceptionSupervisor(
+        settings=_settings(),
+        registry=registry,
+        ingest=FakeIngest({camera.id: ring}),
+        snapshot_writer=lambda *args, **kwargs: "snapshots/test.jpg",
+    )
+
+    for index in range(11):
+        ring.put(_frame(camera.id, index))
+        supervisor.tick(now=100.0 + index * 0.1)
+
+    # 11 sampled frames across 1.0 s: the 1 s module runs at 100.0 and 101.0.
+    assert detector.calls == 2
 
 
 def test_disabled_camera_is_skipped(client):

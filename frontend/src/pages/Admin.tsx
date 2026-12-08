@@ -132,6 +132,16 @@ export function Admin() {
                     classes: {plugin.classes.length ? plugin.classes.join(", ") : "not loaded"} ·
                     last {plugin.last_latency_ms ?? "—"} ms
                   </Typography>
+                  <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                    {plugin.num_frames
+                      ? `${plugin.num_frames}-frame clips · classify every ${
+                          plugin.classify_interval_seconds ?? "—"
+                        }s · hold ${plugin.hold_seconds ?? "—"}s`
+                      : plugin.min_interval_seconds
+                        ? `sampled every ${plugin.min_interval_seconds}s`
+                        : "every sampled frame"}
+                    {plugin.structural_verification ? " · structural check" : ""}
+                  </Typography>
                   {plugin.last_error && (
                     <Typography sx={{ fontSize: 11, color: "error.main", mt: 0.5 }}>
                       {plugin.last_error}
@@ -146,7 +156,6 @@ export function Admin() {
         <Panel title="Not wired yet">
           <Stack spacing={1}>
             {[
-              "Fall, violence and accident detectors — milestone 4",
               "Alert delivery (Telegram, ntfy, SMTP, siren) — milestone 5",
               "Audit log viewer — after incident tables",
               "User management — seeded accounts only",

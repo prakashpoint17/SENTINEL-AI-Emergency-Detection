@@ -19,7 +19,6 @@ Two rules keep the plugin honest:
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import threading
 import time
@@ -28,13 +27,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.core.config import BASE_DIR, Settings, get_settings
+from app.core.config import Settings, get_settings
 from app.detection.base import (
     BoundingBox,
     Detection,
     DetectorUnavailable,
     InferenceError,
 )
+from app.detection.checkpoint import as_list as _as_list
+from app.detection.checkpoint import class_names_of as _class_names_of
+from app.detection.checkpoint import file_digest
 from app.ingest.frame import Frame
 
 log = logging.getLogger(__name__)
@@ -56,25 +58,6 @@ def _load_ultralytics_model(path: Path) -> Any:
     return YOLO(str(path))
 
 
-def file_digest(path: Path, *, chunk_size: int = 1 << 20) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(chunk_size), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _as_list(value: Any) -> list[Any]:
-    """Accept a torch tensor, a numpy array or a plain list."""
-    if value is None:
-        return []
-    if hasattr(value, "tolist"):
-        return list(value.tolist())
-    if isinstance(value, Sequence):
-        return list(value)
-    return list(value)
-
-
 class FireSmokeDetector:
     """YOLO11s fire/smoke plugin.
 
@@ -85,6 +68,10 @@ class FireSmokeDetector:
 
     module_key = MODULE_KEY
     name = "Fire / smoke (YOLO11s)"
+    # Fire is the one module that needs the stage-2 structural check: a static
+    # ceiling light is a convincing one-frame fire/smoke look-alike.
+    structural_verification = True
+    min_interval_seconds = 0.5
 
     def __init__(
         self,
@@ -311,19 +298,6 @@ class FireSmokeDetector:
             "inferences": self._inferences,
             "last_latency_ms": self._last_latency_ms,
             "last_error": self._last_error,
+            "min_interval_seconds": self.min_interval_seconds,
+            "structural_verification": self.structural_verification,
         }
-
-
-def _class_names_of(model: Any) -> dict[int, str]:
-    """Read `model.names` as {id: name}, tolerating dict, list and missing."""
-    names = getattr(model, "names", None)
-    if not names:
-        return {}
-    if isinstance(names, Mapping):
-        return {int(key): str(value) for key, value in names.items()}
-    if isinstance(names, Sequence) and not isinstance(names, str):
-        return {index: str(value) for index, value in enumerate(names)}
-    return {}
-
-
-DEFAULT_MODEL_PATH = BASE_DIR / "backend" / "models" / "fire" / "joint_yolo.pt"

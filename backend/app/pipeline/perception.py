@@ -46,6 +46,7 @@ class _CameraState:
     enabled: bool = True
     last_index: int = -1
     last_run: float = 0.0
+    module_last_run: dict[str, float] = field(default_factory=dict)
     frames: int = 0
     detections: int = 0
     confirmed: int = 0
@@ -141,7 +142,7 @@ class PerceptionSupervisor:
             state.last_index = frame.index
             state.frames += 1
             processed += 1
-            self._process(camera_id, state, frame)
+            self._process(camera_id, state, frame, current)
 
         self._ticks += 1
         self._last_tick_at = current
@@ -171,6 +172,7 @@ class PerceptionSupervisor:
                 if previous is not None:
                     state.last_index = previous.last_index
                     state.last_run = previous.last_run
+                    state.module_last_run = previous.module_last_run
                     state.frames = previous.frames
                     state.detections = previous.detections
                     state.confirmed = previous.confirmed
@@ -181,7 +183,7 @@ class PerceptionSupervisor:
                     state.last_error_at = previous.last_error_at
             self._cameras = fresh
 
-    def _process(self, camera_id: str, state: _CameraState, frame: Frame) -> None:
+    def _process(self, camera_id: str, state: _CameraState, frame: Frame, now: float) -> None:
         modules = self._registry.enabled_for(state.modules)
         if not modules:
             return
@@ -189,6 +191,19 @@ class PerceptionSupervisor:
         observed_at = datetime.now(UTC)
         seen_types: set[str] = set()
         for module_key in modules:
+            plugin = self._registry.maybe(module_key)
+            if plugin is None:  # pragma: no cover - enabled_for only returns registered keys
+                continue
+
+            # Heavy plugins (violence clip, YOLO11x accident, D-FINE fall) declare
+            # their own cadence so one slow camera cannot monopolise the loop.
+            interval = float(getattr(plugin, "min_interval_seconds", 0.0) or 0.0)
+            if interval > 0:
+                last_module_run = state.module_last_run.get(module_key)
+                if last_module_run is not None and now - last_module_run < interval:
+                    continue
+            state.module_last_run[module_key] = now
+
             try:
                 detections: list[Detection] = self._registry.detect(
                     module_key, frame, observed_at=observed_at
@@ -208,8 +223,11 @@ class PerceptionSupervisor:
                 state.last_error = None
 
             seen_types.update(detection.event_type for detection in detections)
+            check_motion = self._verifier is not None and bool(
+                getattr(plugin, "structural_verification", True)
+            )
             motion_ok: dict[str, bool] = {}
-            if self._verifier is not None:
+            if check_motion:
                 for detection in detections:
                     motion_ok[detection.event_type] = self._verifier.evaluate(
                         camera_id, detection.event_type, frame, detection.bounding_boxes
@@ -217,7 +235,7 @@ class PerceptionSupervisor:
 
             for event in self._temporal.update(detections, now=observed_at):
                 state.confirmed += 1
-                if self._verifier is not None and not motion_ok.get(event.event_type, False):
+                if check_motion and not motion_ok.get(event.event_type, False):
                     state.rejected_static += 1
                     log.info(
                         "rejected static %s on %s (no structural change)",

@@ -14,8 +14,11 @@ from datetime import datetime
 from typing import Any
 
 from app.core.config import Settings, get_settings
+from app.detection.accident import AccidentDetector
 from app.detection.base import Detection, DetectorPlugin
+from app.detection.fall import FallDetector
 from app.detection.fire import FireSmokeDetector
+from app.detection.violence import ViolenceDetector
 from app.ingest.frame import Frame
 
 
@@ -77,6 +80,10 @@ def build_registry(settings: Settings | None = None) -> PluginRegistry:
     Constructing it must stay cheap: no checkpoint is read until the first
     frame reaches the plugin.
     """
+    settings = settings or get_settings()
     registry = PluginRegistry()
-    registry.register(FireSmokeDetector.from_settings(settings or get_settings()))
+    registry.register(FireSmokeDetector.from_settings(settings))
+    registry.register(FallDetector.from_settings(settings))
+    registry.register(ViolenceDetector.from_settings(settings))
+    registry.register(AccidentDetector.from_settings(settings))
     return registry

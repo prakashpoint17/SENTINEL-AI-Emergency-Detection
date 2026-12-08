@@ -16,6 +16,11 @@ export interface DetectorHealth {
   inferences: number;
   last_latency_ms: number | null;
   last_error: string | null;
+  min_interval_seconds?: number;
+  structural_verification?: boolean;
+  num_frames?: number;
+  classify_interval_seconds?: number;
+  hold_seconds?: number;
 }
 
 interface DetectionHealth {

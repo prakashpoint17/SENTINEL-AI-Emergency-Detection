@@ -4,11 +4,12 @@
 AGPL-3.0 licenced. Fetch it once per machine:
 
 ```powershell
-uv run python scripts/run_fire_inference.py --download
+uv run python scripts/download_detection_models.py --fire
 ```
 
 That places `joint_yolo.pt` here and verifies it against the repository's
-`SHA256SUMS`.
+`SHA256SUMS`. `scripts/run_fire_inference.py --download` does the same for fire
+alone.
 
 - Repository: https://huggingface.co/SavithaVijayarangan/wildfire-edge-sentinel-detector
 - Classes: `smoke`, `fire` (read from the checkpoint, not hard-coded)

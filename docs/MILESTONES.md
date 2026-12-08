@@ -10,8 +10,8 @@ Free-tier build, no AWS. One milestone at a time: implement, test, report.
 | 1 | Foundation | JWT auth, RBAC, audit trail, camera registry, encrypted credentials, tests | ✅ done |
 | — | Console shell | design system, login, camera wall, registry UI, alerts, admin | ✅ done (early slice of 6) |
 | 2 | Ingestion | RTSP/file/webcam adapters, ring buffer, reconnect, health, frame preview over WS | ✅ done |
-| 3 | Detection core | plugin registry, shared perception (YOLOv8n + pose + ByteTrack), fire/smoke plugin, incident FSM | ⏳ next |
-| 4 | Detectors | fall, accident, panic, violence baseline; stage-2/3 verification; dedup | ⏳ |
+| 3 | Detection core | plugin registry, shared perception loop, fire/smoke plugin, incident FSM | ✅ done |
+| 4 | Detectors | fall, violence, accident plugins behind the same contract; per-module cadence | ✅ done (panic deferred) |
 | 5 | Alerts & evidence | severity routing, Telegram/ntfy/email, 10 s clip, acknowledge/escalate workflow | ⏳ |
 | 6 | Dashboard | camera wall, incident drawer, map, history, analytics, PDF reports | ⏳ |
 | 7 | Admin & agents | plugin/model registry, health panel, LangGraph triage, copilot (Ollama) | ⏳ |
@@ -92,8 +92,55 @@ Free-tier build, no AWS. One milestone at a time: implement, test, report.
 
 ## Milestone 3 — remaining
 
-Nothing structural. Follow-ups: real demo footage, ONNX INT8 export for throughput,
-and the additional detectors in milestone 4.
+Nothing structural. Follow-ups: real demo footage and ONNX INT8 export for
+throughput.
+
+## Milestone 4 — fall, violence and accident
+
+Four plugins now fill one shared contract (`DetectorPlugin`): `fire_smoke`, `fall`,
+`violence`, `accident`. Everything is registered in `build_registry()` and lazily
+loaded, so the API and the test suite run with no checkpoints and no Torch import
+until a module is actually used.
+
+- **Fall** — `FallDetector` wraps the Simuletic D-FINE nano checkpoint
+  (`person`, `fallen_person`). Only `fallen_person` becomes a `fall` event.
+  Licence **CC-BY-NC-4.0** (non-commercial). Deliberately skips the fire-specific
+  structural-motion check: a person already lying still must still alert.
+- **Violence** — `ViolenceDetector` builds X3D-M via `pytorchvideo`, loads the
+  RWF-2000 checkpoint (stripping the `backbone.` prefix), keeps a per-camera
+  16-frame ring, classifies on a configurable interval and holds a positive
+  decision so the temporal filter can confirm it without a forward pass per frame.
+  No localisation, so the box is the full frame. Licence MIT.
+- **Accident** — `AccidentDetector` uses the Enos YOLO11x checkpoint and emits only
+  `accident`; `vehicle` is context and ignored. 114 MB, ~1.0–1.7 s/frame on this
+  CPU. Licence MIT.
+- **Per-module cadence** — plugins declare `min_interval_seconds`; the perception
+  loop skips them between runs. Fire 0.5 s, fall 1 s, accident 3 s, violence every
+  sampled frame to fill its ring. This keeps one heavy model from starving the
+  others; the loop still degrades gracefully under load.
+- **Stage 2 is model-specific** — `structural_verification` is `True` only for
+  fire/smoke. Fall, violence and accident rely on persistence or clip-level
+  evidence instead of patch motion.
+- **Tooling** — `scripts/download_detection_models.py` (`--fire --fall --violence
+  --accident --all --check`) fetches and hashes the checkpoints;
+  `scripts/run_detector_inference.py` runs any module on an image, video or folder
+  and reports raw detections, confirmed events, latency and model identity.
+- **Admin panel** — the detector panel lists all four plugins with classes, version,
+  cadence and last latency; clip plugins also show buffer size, classify interval
+  and hold seconds.
+- **Tests** — class mapping, threshold filtering, missing/corrupt checkpoints,
+  clip buffering and hold expiry, registry registration without loading, and
+  per-module interval gating in the perception loop. Full suite: 101 tests.
+
+Honest limitations (also in `docs/DETECTION.md`):
+
+- All checkpoints are community pretrained, **not trained on this platform's
+  CCTV**, and none has been evaluated on our footage.
+- The synthetic sample clips do not trigger the fall/violence/accident models, so
+  real footage is required for the demo and for an honest validation.
+- The fall checkpoint is non-commercial (CC-BY-NC-4.0); review before deployment.
+- Panic detection is not implemented in this milestone. The sample cameras carry a
+  `panic` module flag, but it has no registered plugin and is reported as such.
 
 ## Free-tier substitutions
 
@@ -108,10 +155,8 @@ and the additional detectors in milestone 4.
 
 ## Next actions
 
-1. Milestone 4: fall, violence and accident plugins behind the same contract
-   (pose + ByteTrack for fall/violence; accident from motion/track geometry).
-2. User-supplied footage: drop real clips into `data/samples/<kind>/` (same layout),
-   then rerun `scripts/register_samples.py`. A real fire clip is required before
-   recording the end-to-end demo.
-3. Milestone 5: alert delivery (Telegram, ntfy, SMTP/Mailpit, dashboard siren) and
+1. User-supplied footage: drop real fire, fall, fight and accident clips into
+   `data/samples/<kind>/` (same layout), then rerun `scripts/register_samples.py`.
+   Real clips are required before recording the end-to-end demo.
+2. Milestone 5: alert delivery (Telegram, ntfy, SMTP/Mailpit, dashboard siren) and
    the WebSocket event stream.

@@ -18,6 +18,11 @@ ml/weights/
 *.db-shm
 *.onnx
 *.pt
+*.safetensors
+*.bin
+backend/models/**/.cache/
+backend/models/**/config.json
+backend/models/**/preprocessor_config.json
 *.mp4
 *.avi
 *.jpg.tmp
