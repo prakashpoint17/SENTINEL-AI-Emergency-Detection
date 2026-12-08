@@ -55,7 +55,7 @@ Free-tier build, no AWS. One milestone at a time: implement, test, report.
 - 44 tests total (+14): ring eviction, file EOF/loop, missing file, worker pacing and
   stop, supervisor config-change restart, status/gating, WS auth and frame delivery.
 
-## Milestone 3 — fire/smoke plugin (partial)
+## Milestone 3 — fire/smoke end to end
 
 - Plugin contract + registry: `backend/app/detection/`. Detections are grouped per
   event type, boxes normalized to 0..1, and every result names its checkpoint by
@@ -66,18 +66,34 @@ Free-tier build, no AWS. One milestone at a time: implement, test, report.
 - Missing/corrupt checkpoints and inference failures raise typed errors instead of
   killing the loop; `health()` records the last failure and latency.
 - `TemporalFilter` confirms only after N consecutive hits with a cooldown,
-  independent of any model; 27 new unit tests cover mapping, thresholds,
-  normalization, failures, registry and confirmation logic.
+  independent of any model; stage-2 `StructuralMotionVerifier` rejects static
+  look-alikes by comparing normalized patches inside the detected box.
+- `PerceptionSupervisor` (`backend/app/pipeline/perception.py`) runs one sequential
+  pass over the ring buffers at `DETECTION_FPS`, applies both verification stages
+  and writes incidents plus JPEG evidence snapshots.
+- Incident tables (`incidents`, `incident_transitions`) and an FSM with
+  open → acknowledged/assigned → escalated → resolved. Every transition is written
+  to the transition table and the audit log with the acting user.
+- API: `GET /api/v1/incidents`, `/summary`, `/{id}`, `/{id}/snapshot` and
+  `ack`/`assign`/`escalate`/`resolve`, all capability-gated.
+  `/api/v1/detection/health` reports plugin state, checkpoint version, latency and
+  per-camera counters; `/health` reports aggregates.
+- Dashboard: live incident dock, alerts workspace with evidence, history and
+  role-gated actions, detector panel on Admin.
+- Alembic introduced (`alembic.ini`, `backend/migrations`): schema changes are
+  migrations, not `create_all`. Startup stamps pre-Alembic dev databases at the
+  baseline revision before upgrading.
 - CLI: `scripts/run_fire_inference.py` for images/videos, with checksum-verified
   `--download`.
-- **Not wired yet**: no detector thread consumes the ring buffer, so no fire
-  incident reaches the dashboard. Incident tables and the FSM are the next step.
+- Honest limitation: the synthetic fire clip is stylized geometry, so the live
+  loop correctly opens no incident on it. Real fire footage is required for the
+  recorded demo. This is documented in `docs/DETECTION.md` with the measured
+  evidence, not hidden.
 
 ## Milestone 3 — remaining
 
-Shared perception thread over the ring buffer (YOLOv8n + pose + ByteTrack), the
-fire plugin wired end to end, incident state machine and incident tables, plus
-stage-2 verification.
+Nothing structural. Follow-ups: real demo footage, ONNX INT8 export for throughput,
+and the additional detectors in milestone 4.
 
 ## Free-tier substitutions
 
@@ -92,8 +108,10 @@ stage-2 verification.
 
 ## Next actions
 
-1. Milestone 3: install `ultralytics` + `onnxruntime`, export `yolov8n` and
-   `yolov8n-pose` to ONNX INT8, build the plugin registry and shared perception pass.
-2. Wire the fire/smoke plugin to the ring buffer and add incident tables + FSM.
-3. User-supplied footage: drop real clips into `data/samples/<kind>/` (same layout),
-   then rerun `scripts/register_samples.py`.
+1. Milestone 4: fall, violence and accident plugins behind the same contract
+   (pose + ByteTrack for fall/violence; accident from motion/track geometry).
+2. User-supplied footage: drop real clips into `data/samples/<kind>/` (same layout),
+   then rerun `scripts/register_samples.py`. A real fire clip is required before
+   recording the end-to-end demo.
+3. Milestone 5: alert delivery (Telegram, ntfy, SMTP/Mailpit, dashboard siren) and
+   the WebSocket event stream.

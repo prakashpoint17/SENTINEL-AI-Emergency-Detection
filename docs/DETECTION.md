@@ -103,9 +103,19 @@ confirmation logic stays testable with fabricated data — no GPU, no model, no
 video. `backend/tests/test_detection.py` proves the confirmation, cooldown,
 per-camera isolation and noise rejection paths.
 
-Temporal smoothing rejects flicker, headlights and welding arcs, but it cannot
-reject a **static** fire-coloured object (a red wall, a sunset). That is what the
-colour/motion check and stage 2 will address in the next milestone.
+## Stage 2: structural motion
+
+Temporal persistence rejects flicker, but it cannot reject a **static**
+fire-coloured object (a red wall, a sunset, a lamp), because that object persists
+too. `backend/app/detection/verify.py` compares the image patch inside the
+detected box across frames and asks whether its **structure** changes:
+
+* a static object (wall, sunset, lamp) is pixel-identical apart from brightness;
+* a flame or smoke plume changes shape every frame.
+
+Patches are mean/std normalized before comparison, so a light that flickers
+brightness still scores near zero. It can only **reject**; it never raises
+confidence, and it runs on the same frame with no extra model.
 
 ## Running it
 
@@ -128,6 +138,56 @@ separately, then a JSON summary with model identity, latency and boxes. Output
 goes to `data/out/fire_inference/` by default.
 
 Exit codes: `0` ok, `2` model unavailable, `3` inference error, `4` bad source.
+
+## Live pipeline
+
+`backend/app/pipeline/perception.py` runs one shared loop:
+
+1. read the latest frame from each camera's ring (never the whole buffer, so a
+   slow CPU loses frames instead of queueing them);
+2. run only the detectors that camera has switched on (`camera.modules`);
+3. feed detections to the temporal filter;
+4. for each confirmation, run the structural check inside the detected box;
+5. open or merge an incident and write a JPEG snapshot to `data/evidence`.
+
+Sampling is `DETECTION_FPS` per camera (default 2/s), sequential on purpose: on
+CPU-only hardware parallel YOLO passes thrash the cache. Error strings from a
+plugin are stored in `health()` and never stop the loop.
+
+Configured thresholds: `DETECTION_CONFIRM_HITS=3`, `DETECTION_WINDOW=5`,
+`DETECTION_COOLDOWN_SECONDS=30`, `VERIFICATION_MIN_CHANGE=0.035`. All are
+environment variables (`.env.example`).
+
+Incidents are queryable at `/api/v1/incidents`, with `ack`, `assign`, `escalate`
+and `resolve` endpoints behind the matching RBAC capability. `/health` reports
+aggregate detection counters; `/api/v1/detection/health` (admin) reports the
+plugin, its checkpoint version, latency and last error.
+
+## Measured false positive — why stage 2 exists
+
+Running the plugin on `data/samples/corridor/corridor_demo.mp4` — a corridor with a
+bright overhead light that flickers once — the model produced `smoke` at **0.64 for
+three consecutive sampled frames**, so the temporal filter **confirmed it**. That
+is exactly the look-alike the model card warns about (fog, low cloud, dust).
+
+Stage 2 now handles this case: the patch inside the box is byte-identical apart
+from brightness, so its normalized structural change is ~0 and the confirmation is
+rejected (`rejected_static` in `/api/v1/detection/health`). That is a unit-tested
+behaviour, not a claim made from no data.
+
+## Honest limitation of the synthetic demo clip
+
+The generated `data/samples/fire/fire_demo.mp4` is stylized geometry (triangles and
+glows), not real fire texture. The checkpoint is a real-fire detector trained on
+D-Fire and tower footage, so on this clip it fires only occasionally and never for
+three consecutive 2 fps samples: the live loop correctly opens **no** incident.
+`scripts/run_fire_inference.py` does produce detections and one confirmed event on
+the clip when sampling every second frame, which is how the model was validated.
+
+This is a footage problem, not a pipeline problem. A real fire clip in
+`data/samples/fire/` (same layout, rerun `scripts/register_samples.py`) is required
+for the recorded demo. Do not lower the confidence threshold to force the synthetic
+clip through: that would trade a real precision guarantee for a visual.
 
 ## Failure handling
 
@@ -159,24 +219,14 @@ enough for a fire check on a sampled stream (the pipeline samples rather than
 decoding every frame). It is **not** enough for every module on one CPU at once;
 that is what ONNX INT8 export and per-camera sampling policy are for.
 
-## Measured false positive — why stage 2 exists
-
-Running the plugin on `data/samples/corridor/corridor_demo.mp4` — a corridor with a
-bright overhead light that flickers once — the model produced `smoke` at **0.64 for
-three consecutive sampled frames**, so the temporal filter **confirmed it**. That
-is exactly the look-alike the model card warns about (fog, low cloud, dust), and it
-is why the spec calls for a colour/motion/flicker check before an incident is
-raised.
-
-This is recorded as a real result, not a bug to hide: temporal persistence alone
-does not reject a *static* bright region. Stage 2 (motion + colour + optional
-operator confirmation) is the fix, and it is not implemented yet.
-
 ## Current integration status
 
-- Plugin, registry, result contract, temporal filter and CLI: **done**.
-- Not yet wired to the camera loop: no detector thread consumes the ring buffer
-  yet, so the dashboard does not show fire incidents. That wiring plus the
-  incident table and FSM is the next milestone-3 step.
-- `GET /api/v1/detection/health` does **not** exist yet; use
-  `registry.health()` or the CLI summary until the API route lands.
+- Plugin, registry, result contract, temporal filter, stage-2 verifier, perception
+  loop, incidents (table, FSM, API, snapshot evidence) and CLI: **done**.
+- The live loop is wired: `/api/v1/incidents` and `/api/v1/detection/health` show
+  real state; the dashboard dock and alerts workspace consume them.
+- Only the fire/smoke module is implemented. Cameras that enable `fall`,
+  `violence` or `accident` are reported as having unregistered modules and are not
+  inferred — that is milestone 4.
+- No real fire footage is committed. See the synthetic-clip limitation above.
+

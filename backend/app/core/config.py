@@ -70,6 +70,21 @@ class Settings(BaseSettings):
     detection_window: int = 5
     detection_cooldown_seconds: float = 30.0
 
+    # Stage 2: structural motion check (rejects static look-alikes).
+    verification_enabled: bool = True
+    verification_patch: int = 24
+    verification_min_change: float = 0.035
+    verification_samples: int = 2
+
+    # Schema. Dev default runs Alembic; tests switch this off and use create_all.
+    migrations_enabled: bool = True
+
+    # Perception loop.
+    detection_enabled: bool = True
+    detection_fps: float = 2.0
+    incident_merge_seconds: int = 120
+    snapshot_quality: int = 80
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

@@ -137,6 +137,37 @@ export const api = {
   delete: (path: string) => request<void>(path, { method: "DELETE" }),
 };
 
+/**
+ * Fetch a binary resource with the same bearer/refresh handling as JSON calls.
+ * Used for evidence snapshots, which must not be exposed through a bare <img src>
+ * because the API requires an Authorization header.
+ */
+export async function getBlob(path: string): Promise<Blob> {
+  let response = await send(path, {});
+
+  if (response.status === 401 && tokenStore.refresh()) {
+    const refreshed = await ensureRefresh();
+    if (!refreshed) {
+      tokenStore.clear();
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    } else {
+      response = await send(path, {});
+    }
+  }
+
+  if (!response.ok) {
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    throw toApiError(response.status, body);
+  }
+
+  return response.blob();
+}
+
 export function describeError(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;

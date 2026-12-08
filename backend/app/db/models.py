@@ -1,8 +1,8 @@
 """SQLAlchemy models for the emergency detection platform.
 
 Milestone 1 covers identity, the camera registry and the audit trail.
-Incident, evidence and notification tables arrive with the detection
-milestones; see `.opencode/skills/database-design/SKILL.md`.
+Milestone 3 adds incidents; evidence clips and notification tables arrive with
+the alerting milestones; see `.opencode/skills/database-design/SKILL.md`.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -61,6 +61,72 @@ class Camera(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+
+
+class Incident(Base):
+    """One emergency event on one camera, from detection to resolution.
+
+    The camera name is denormalized so history survives a camera deletion, and
+    `camera_id` is nullable for the same reason. Status changes are mirrored in
+    the audit log with the acting user.
+    """
+
+    __tablename__ = "incidents"
+    __table_args__ = (Index("ix_incidents_status_last_seen", "status", "last_seen_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    camera_id: Mapped[str | None] = mapped_column(
+        ForeignKey("cameras.id", ondelete="SET NULL"), default=None, index=True
+    )
+    camera_name: Mapped[str] = mapped_column(String(80), default="")
+    event_type: Mapped[str] = mapped_column(String(40), index=True)
+    severity: Mapped[str] = mapped_column(String(16), default="warning", index=True)
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    model_name: Mapped[str] = mapped_column(String(120), default="")
+    model_version: Mapped[str] = mapped_column(String(40), default="")
+    detection_count: Mapped[int] = mapped_column(Integer, default=1)
+    box: Mapped[dict | None] = mapped_column(JSON, default=None)
+    snapshot_path: Mapped[str | None] = mapped_column(Text, default=None)
+
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    acked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    acked_by: Mapped[str | None] = mapped_column(String(255), default=None)
+    assigned_to: Mapped[str | None] = mapped_column(String(255), default=None)
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    escalation_reason: Mapped[str | None] = mapped_column(Text, default=None)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    resolved_by: Mapped[str | None] = mapped_column(String(255), default=None)
+    resolution_note: Mapped[str | None] = mapped_column(Text, default=None)
+    false_alarm: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class IncidentTransition(Base):
+    """Append-only record of every incident state change.
+
+    The audit log keeps the security trail; this table keeps the operational one
+    so the incident history stays readable even when the audit log is rotated.
+    """
+
+    __tablename__ = "incident_transitions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    incident_id: Mapped[str] = mapped_column(
+        ForeignKey("incidents.id", ondelete="CASCADE"), index=True
+    )
+    from_status: Mapped[str] = mapped_column(String(16))
+    to_status: Mapped[str] = mapped_column(String(16))
+    actor: Mapped[str] = mapped_column(String(255), default="system")
+    reason: Mapped[str | None] = mapped_column(Text, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class AuditLog(Base):

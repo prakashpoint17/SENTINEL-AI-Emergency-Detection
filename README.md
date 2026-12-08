@@ -2,9 +2,9 @@
 
 Free-tier implementation of a real-time CCTV emergency detection platform.
 
-**Status:** Milestone 1 — foundation (auth, RBAC, camera registry, audit) plus the
-control-room dashboard shell. No paid services, no AWS. See `docs/` for
-architecture notes as they land.
+**Status:** Milestone 3 - live fire/smoke perception, incidents and operator
+workflow, on top of the milestone 1 foundation and milestone 2 ingestion. No paid
+services, no AWS. See `docs/` for design and milestone notes.
 
 ## Stack
 
@@ -12,8 +12,8 @@ architecture notes as they land.
 |---|---|
 | Backend | FastAPI + SQLAlchemy 2 + Pydantic v2 |
 | Auth | JWT (access 15 min / refresh 7 d) + bcrypt + RBAC |
-| DB | SQLite (dev) → PostgreSQL (week 8, Docker) |
-| CV | YOLOv8n / YOLOv8n-pose + ByteTrack + ONNX INT8 (milestone 2) |
+| DB | SQLite (dev) → PostgreSQL (week 8, Docker); Alembic migrations |
+| CV | YOLO11s fire/smoke plugin + shared perception loop (fall/violence next) |
 | Frontend | React 19 + TypeScript + Vite + MUI (design system in `docs/DESIGN.md`) |
 | Alerts | WebSocket + Telegram + ntfy + SMTP (free tier) |
 | Agent | LangGraph + Ollama (milestone 6) |
@@ -71,9 +71,36 @@ uv run python scripts/run_fire_inference.py --source data/samples/fire --save
 ```
 
 Uses the community YOLO11s checkpoint *Wildfire Edge Sentinel* (`smoke`, `fire`),
-**AGPL-3.0**, trained on D-Fire and lookout-tower footage — not on this
+**AGPL-3.0**, trained on D-Fire and lookout-tower footage - not on this
 platform's CCTV. Raw inference and temporal confirmation (3 consecutive hits,
-30 s cooldown) are reported separately. Details and limits: `docs/DETECTION.md`.
+30 s cooldown) are reported separately.
+
+The plugin is wired to the live loop: enable `fire_smoke` on a camera and a
+verified detection opens an incident with a JPEG snapshot. Incidents are served at
+`/api/v1/incidents` and shown in the dashboard dock and the Alerts workspace, where
+operators acknowledge, assign, escalate and resolve them. Details and limits:
+`docs/DETECTION.md`.
+
+> The synthetic fire clip is stylized geometry, not real fire texture, so it does
+> not reliably trigger the checkpoint at the 2 fps sampling rate. The loop
+> correctly opens no incident on it. Real fire footage is required for the demo
+> video; this is stated in `docs/DETECTION.md` rather than tuned away.
+
+### Incidents
+
+```
+GET  /api/v1/incidents?active=true        list
+GET  /api/v1/incidents/summary            counters
+GET  /api/v1/incidents/{id}               detail + transition history
+GET  /api/v1/incidents/{id}/snapshot      JPEG evidence
+POST /api/v1/incidents/{id}/ack
+POST /api/v1/incidents/{id}/assign        {"assignee": "operator@demo.local"} or {}
+POST /api/v1/incidents/{id}/escalate      {"reason": "..."}
+POST /api/v1/incidents/{id}/resolve       {"note": "...", "false_alarm": false}
+```
+
+Schema changes run through Alembic (`uv run alembic upgrade head`); startup does it
+automatically. `MIGRATIONS_ENABLED=false` uses `create_all` for tests only.
 
 ## Tests
 

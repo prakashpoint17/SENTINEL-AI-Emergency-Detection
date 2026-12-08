@@ -7,11 +7,12 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, cameras, health, streaming
+from app.api import auth, cameras, detection, health, incidents, streaming
 from app.core.config import get_settings
 from app.db.seed import seed_database
 from app.db.session import init_db
 from app.ingest.supervisor import get_supervisor
+from app.pipeline.perception import get_perception
 
 
 @asynccontextmanager
@@ -21,11 +22,15 @@ async def lifespan(_app: FastAPI):
     init_db()
     seed_database()
     supervisor = get_supervisor()
+    perception = get_perception()
     if settings.ingest_enabled:
         supervisor.start()
+    if settings.detection_enabled:
+        perception.start()
     try:
         yield
     finally:
+        perception.stop()
         supervisor.stop()
 
 
@@ -52,6 +57,8 @@ def create_app() -> FastAPI:
     api.include_router(auth.router)
     api.include_router(cameras.router)
     api.include_router(streaming.router)
+    api.include_router(incidents.router)
+    api.include_router(detection.router)
     app.include_router(api)
 
     @app.get("/", include_in_schema=False)

@@ -16,6 +16,8 @@ os.environ["DATA_DIR"] = str(_TMP / "data")
 os.environ["EVIDENCE_DIR"] = str(_TMP / "evidence")
 os.environ["FERNET_KEY"] = ""
 os.environ["INGEST_ENABLED"] = "false"
+os.environ["DETECTION_ENABLED"] = "false"
+os.environ["MIGRATIONS_ENABLED"] = "false"
 
 from app.db import session as db_session  # noqa: E402
 from app.db.models import Base  # noqa: E402

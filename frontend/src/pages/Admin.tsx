@@ -1,5 +1,6 @@
 import { Box, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
+import { useDetectionHealth } from "../api/useDetectionHealth";
 import { useHealth } from "../api/useHealth";
 import { useAuth } from "../auth/AuthContext";
 import { Tally } from "../components/Tally";
@@ -35,6 +36,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 export function Admin() {
   const { user } = useAuth();
   const { health, online } = useHealth(15_000);
+  const { health: detection, error: detectionError } = useDetectionHealth(15_000);
 
   return (
     <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "1fr 1.3fr" }, gap: 3 }}>
@@ -61,6 +63,12 @@ export function Admin() {
                   ? `${health.ingestion.live}/${health.ingestion.workers} workers live`
                   : "—",
               ],
+              [
+                "perception",
+                health?.detection
+                  ? `${health.detection.cameras} cameras · ${health.detection.incidents} incidents`
+                  : "—",
+              ],
               ["signed in as", user?.email ?? "—"],
               ["role", user?.role ?? "—"],
             ].map(([label, value]) => (
@@ -78,10 +86,68 @@ export function Admin() {
           </Stack>
         </Panel>
 
+        <Panel title="Detectors">
+          {detectionError && (
+            <Typography sx={{ fontSize: 12, color: "error.main" }}>{detectionError}</Typography>
+          )}
+          {!detectionError && !detection && (
+            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>Loading…</Typography>
+          )}
+          {detection && (
+            <Stack spacing={1.5}>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Tally state={detection.running ? "live" : "degraded"} size={9} />
+                <Typography sx={{ fontSize: 12.5 }}>
+                  {detection.running ? "Perception loop running" : "Perception loop stopped"} ·{" "}
+                  {detection.detection_fps}/s per camera · verification{" "}
+                  {detection.verification ? "on" : "off"}
+                </Typography>
+              </Stack>
+              {Object.entries(detection.plugins).map(([key, plugin]) => (
+                <Box
+                  key={key}
+                  sx={{ borderTop: "1px solid", borderColor: "divider", pt: 1.25 }}
+                >
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Tally
+                      state={plugin.loaded ? "live" : plugin.model_present ? "degraded" : "offline"}
+                      size={9}
+                    />
+                    <Typography sx={{ fontSize: 12.5, fontWeight: 600 }}>
+                      {plugin.name}
+                    </Typography>
+                  </Stack>
+                  <Typography
+                    sx={{
+                      fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
+                      fontSize: 11,
+                      color: "text.secondary",
+                      mt: 0.5,
+                    }}
+                  >
+                    {plugin.model_name}@{plugin.model_version} · {plugin.device} ·{" "}
+                    {plugin.imgsz}px · {plugin.inferences} inferences
+                  </Typography>
+                  <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                    classes: {plugin.classes.length ? plugin.classes.join(", ") : "not loaded"} ·
+                    last {plugin.last_latency_ms ?? "—"} ms
+                  </Typography>
+                  {plugin.last_error && (
+                    <Typography sx={{ fontSize: 11, color: "error.main", mt: 0.5 }}>
+                      {plugin.last_error}
+                    </Typography>
+                  )}
+                </Box>
+              ))}
+            </Stack>
+          )}
+        </Panel>
+
         <Panel title="Not wired yet">
           <Stack spacing={1}>
             {[
-              "Model and plugin registry — milestone 7",
+              "Fall, violence and accident detectors — milestone 4",
+              "Alert delivery (Telegram, ntfy, SMTP, siren) — milestone 5",
               "Audit log viewer — after incident tables",
               "User management — seeded accounts only",
               "Retention and storage quotas — milestone 8",

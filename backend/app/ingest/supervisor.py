@@ -182,6 +182,11 @@ class IngestionSupervisor:
             workers = dict(self._workers)
         return {camera_id: worker.status() for camera_id, worker in workers.items()}
 
+    def rings(self) -> dict[str, FrameRing]:
+        """Snapshot of camera id -> ring, for the perception loop."""
+        with self._lock:
+            return dict(self._rings)
+
 
 _supervisor: IngestionSupervisor | None = None
 _supervisor_lock = threading.Lock()
