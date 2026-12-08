@@ -2,8 +2,9 @@
 
 Free-tier implementation of a real-time CCTV emergency detection platform.
 
-**Status:** Milestone 1 — foundation (auth, RBAC, camera registry, audit).
-No paid services, no AWS. See `docs/` for architecture notes as they land.
+**Status:** Milestone 1 — foundation (auth, RBAC, camera registry, audit) plus the
+control-room dashboard shell. No paid services, no AWS. See `docs/` for
+architecture notes as they land.
 
 ## Stack
 
@@ -13,7 +14,7 @@ No paid services, no AWS. See `docs/` for architecture notes as they land.
 | Auth | JWT (access 15 min / refresh 7 d) + bcrypt + RBAC |
 | DB | SQLite (dev) → PostgreSQL (week 8, Docker) |
 | CV | YOLOv8n / YOLOv8n-pose + ByteTrack + ONNX INT8 (milestone 2) |
-| Frontend | React + TypeScript + Vite (milestone 1b) |
+| Frontend | React 19 + TypeScript + Vite + MUI (design system in `docs/DESIGN.md`) |
 | Alerts | WebSocket + Telegram + ntfy + SMTP (free tier) |
 | Agent | LangGraph + Ollama (milestone 6) |
 
@@ -36,11 +37,30 @@ Seeded users (password from `SEED_PASSWORD`):
 | operator@demo.local | operator |
 | responder@demo.local | responder |
 
+## Run the console
+
+```powershell
+# terminal 1 — API
+uv run uvicorn app.main:app --reload --app-dir backend --port 8000
+
+# terminal 2 — UI
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. Vite proxies `/api` and `/health` to port 8000, so
+there is no CORS setup to remember.
+
 ## Tests
 
 ```powershell
 uv run pytest
 uv run ruff check backend
+
+cd frontend
+npm run typecheck
+npm run build
 ```
 
 ## Repository layout
@@ -48,10 +68,11 @@ uv run ruff check backend
 ```
 backend/app/     FastAPI application (api, core, db, schemas, services)
 backend/tests/   unit + integration tests
-frontend/        control-room dashboard (milestone 1b)
+frontend/        control-room console (React + TypeScript + Vite)
 ml/              training + export scripts, weights (gitignored)
 data/            runtime data, uploads, evidence (gitignored)
-deploy/          Dockerfiles, compose, CI (milestone 7)
+deploy/          Dockerfiles, compose, CI (milestone 8)
+docs/            design, milestones and architecture notes
 ```
 
 ## Ethics and limits

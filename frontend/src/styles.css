@@ -1,0 +1,49 @@
+:root {
+  --signal: #c9342b;
+  --amber: #b37400;
+  --ink: #16191b;
+  --concrete: #d8dddf;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(201, 52, 43, 0.18);
+}
+
+/* The one motion moment: the tally lights once on the login screen. */
+@keyframes tally-light {
+  from {
+    background-color: transparent;
+    border-color: var(--ink);
+  }
+  to {
+    background-color: var(--signal);
+    border-color: var(--signal);
+  }
+}
+
+.tally-ignition {
+  animation: tally-light 700ms cubic-bezier(0.2, 0.7, 0.2, 1) 180ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tally-ignition {
+    animation: none;
+    background-color: var(--signal);
+    border-color: var(--signal);
+  }
+}
