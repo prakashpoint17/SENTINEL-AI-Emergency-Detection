@@ -1,0 +1,1 @@
+"""Emergency Detector CCTV backend."""

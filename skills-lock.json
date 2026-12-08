@@ -1,0 +1,89 @@
+{
+  "skills": {
+    "computer-vision-opencv": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "91752d0ea85cca91c07e09bdc2f0c2a814779e01e0f6cd817c6ae3a072ed725f",
+      "skillPath": "computer-vision-opencv/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "deep-learning-pytorch": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "0e6faf12076ba35c9af817cdafd94446a0ccaf45e2c09cc45d572e3f2e3803df",
+      "skillPath": "deep-learning-pytorch/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "docker": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "f9a56c9e4d06e5011b26a15a7b77673b5854dfdb8270b854da25a755aca39752",
+      "skillPath": "docker/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "fastapi-python": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "dcd375a6d6b3874ad5a11237399a20c851e6b221dee5dd3ad52a7d67bb3e53e8",
+      "skillPath": "fastapi-python/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "jwt-security": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "8e7a01467db61daf3eba2db952cb723c30f4022edd3b41b8b4eebeedd17a273e",
+      "skillPath": "jwt-security/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "machine-learning": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "6dd1365b1f007765aa97dfd27426b33b39a48512c08f88cd69c6c1834524b7b8",
+      "skillPath": "machine-learning/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "postgresql-best-practices": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "d0a6b67c67d1d4ce53fb99b862c6fb56927491af66496fde58579b61dc1cf60e",
+      "skillPath": "postgresql-best-practices/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "python-testing": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "a0c82b3ddcbdfdf88af8c8495ae5d828f8a59003fb1430c39a8f092630917e9e",
+      "skillPath": "python-testing/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "react": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "cf9a41ca162be75e5b2ff1f07a59038c8ee907dceb3fe8237f1148e6d88b6ffd",
+      "skillPath": "react/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "redis-best-practices": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "b0ce780e575d2a2815d7f19564464fa49b0bfa05a984c427706d260104f6427c",
+      "skillPath": "redis-best-practices/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "typescript": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "7a8a5b80017e570fc3eb4ba819d1948ca02befc8caaa2938f0ab6a49d665469f",
+      "skillPath": "typescript/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "websocket-development": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "6368e8cf06e73de2251839490aeb33d49b1a5eff30c66566ba47ff44af9131f3",
+      "skillPath": "websocket-development/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

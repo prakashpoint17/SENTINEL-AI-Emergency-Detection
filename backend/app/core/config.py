@@ -1,0 +1,65 @@
+"""Application settings loaded from environment / .env."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(BASE_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    app_name: str = "Emergency Detector CCTV"
+    version: str = "0.1.0"
+    environment: str = "dev"
+    debug: bool = True
+    api_prefix: str = "/api/v1"
+    cors_origins: str = "http://localhost:5173"
+
+    jwt_secret: str = "change-me-in-production"
+    jwt_algorithm: str = "HS256"
+    access_token_minutes: int = 15
+    refresh_token_days: int = 7
+    fernet_key: str = ""
+
+    database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'app.db').as_posix()}"
+
+    data_dir: Path = BASE_DIR / "data"
+    evidence_dir: Path = BASE_DIR / "data" / "evidence"
+    evidence_retention_days: int = 14
+
+    seed_password: str = "ChangeMe123!"
+    seed_admin_email: str = "admin@demo.local"
+    seed_operator_email: str = "operator@demo.local"
+    seed_responder_email: str = "responder@demo.local"
+
+    telegram_bot_token: str = ""
+    ntfy_topic: str = ""
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_from: str = "alerts@demo.local"
+
+    ollama_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen3:4b"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    def ensure_dirs(self) -> None:
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.evidence_dir.mkdir(parents=True, exist_ok=True)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
