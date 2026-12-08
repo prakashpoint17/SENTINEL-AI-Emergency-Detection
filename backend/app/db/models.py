@@ -12,10 +12,37 @@ from uuid import uuid4
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
 
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+class UtcDateTime(TypeDecorator[datetime]):
+    """UTC timestamps that read back timezone-aware.
+
+    SQLite drops `tzinfo` on the way through, and a naive ISO string is parsed as
+    *local* time by the browser, which shifts every incident timestamp. Values are
+    normalised to UTC on write and re-tagged UTC on read, on every backend.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
+
+    def process_result_value(self, value: datetime | None, dialect) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
 
 
 def new_id() -> str:
@@ -35,8 +62,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), default="viewer", index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), default=None)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
 class Camera(Base):
@@ -56,11 +83,9 @@ class Camera(Base):
     modules: Mapped[dict] = mapped_column(JSON, default=dict)
     sensitivity: Mapped[dict] = mapped_column(JSON, default=dict)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
+    last_seen_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), default=None)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, onupdate=utcnow)
 
 
 class Incident(Base):
@@ -89,24 +114,22 @@ class Incident(Base):
     box: Mapped[dict | None] = mapped_column(JSON, default=None)
     snapshot_path: Mapped[str | None] = mapped_column(Text, default=None)
 
-    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    first_seen_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
-    acked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    acked_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), default=None)
     acked_by: Mapped[str | None] = mapped_column(String(255), default=None)
     assigned_to: Mapped[str | None] = mapped_column(String(255), default=None)
-    assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
-    escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    assigned_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), default=None)
+    escalated_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), default=None)
     escalation_reason: Mapped[str | None] = mapped_column(Text, default=None)
-    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    resolved_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), default=None)
     resolved_by: Mapped[str | None] = mapped_column(String(255), default=None)
     resolution_note: Mapped[str | None] = mapped_column(Text, default=None)
     false_alarm: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow, onupdate=utcnow)
 
 
 class IncidentTransition(Base):
@@ -126,7 +149,7 @@ class IncidentTransition(Base):
     to_status: Mapped[str] = mapped_column(String(16))
     actor: Mapped[str] = mapped_column(String(255), default="system")
     reason: Mapped[str | None] = mapped_column(Text, default=None)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 
 class AuditLog(Base):
@@ -140,4 +163,4 @@ class AuditLog(Base):
     entity_id: Mapped[str | None] = mapped_column(String(64), default=None)
     meta: Mapped[dict] = mapped_column(JSON, default=dict)
     ip: Mapped[str | None] = mapped_column(String(45), default=None)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)

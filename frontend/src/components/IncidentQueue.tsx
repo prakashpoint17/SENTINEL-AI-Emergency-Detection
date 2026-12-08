@@ -76,7 +76,7 @@ export function IncidentQueue() {
         display: "flex",
         flexDirection: "column",
         minHeight: 0,
-        "@media (max-width: 1023px)": { display: "none" },
+        "@media (max-width: 899px)": { display: "none" },
       }}
     >
       <Stack

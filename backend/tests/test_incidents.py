@@ -162,6 +162,22 @@ def test_full_operator_workflow(client, admin_headers, operator_headers, respond
     assert summary["active"] == 0
 
 
+def test_incident_timestamps_are_utc_aware(client, admin_headers):
+    """SQLite drops `tzinfo`; a naive timestamp is read as local time by the browser."""
+    incident = _open()
+    payload = client.get(f"{API}/incidents/{incident.id}", headers=admin_headers).json()
+
+    stamps = [
+        payload["first_seen_at"],
+        payload["last_seen_at"],
+        payload["created_at"],
+        payload["updated_at"],
+        payload["history"][0]["created_at"],
+    ]
+    for value in stamps:
+        assert value.endswith(("Z", "+00:00")), value
+
+
 def test_assignment_to_unknown_user_is_404(client, admin_headers):
     incident = _open()
     response = client.post(

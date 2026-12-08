@@ -93,19 +93,22 @@ an unacknowledged incident must never be scrollable-away.
 | Route | What it does today | Honest gap |
 |---|---|---|
 | `/login` | Email/password sign-in, seeded accounts, one-shot tally ignition | no password reset |
-| `/` | Camera wall, per-camera tally, placement, source host, module list | tiles say "PREVIEW PENDING"; ingestion is milestone 2 |
-| `/alerts` | Routing policy (critical/warning/info), empty alert list | alert pipeline is milestone 5 |
+| `/` | Camera wall with live previews, per-camera tally, module list, incident dock | multi-camera grid is fixed at two columns |
+| `/alerts` | Incident workspace: queue, evidence snapshot, metadata, history, role-gated actions | routing policy arrives with alert delivery (milestone 5) |
 | `/cameras` | Registry list, create form, enable/disable, remove (admin) | no edit form yet; API supports PATCH |
-| `/admin` | Live `/health` probe, role capability matrix, pending-work list | no audit viewer or user management yet |
+| `/admin` | Live `/health`, detector panel (checkpoint, latency, per-camera counters), capability matrix | no audit viewer or user management yet |
 
 Implementation notes:
 
 - `useHealth` is tri-state (`checking | up | down`). An ops console must not
   claim an outage while the first probe is still in flight.
-- The incident dock hides below 1024 px so the wall keeps its width on tablets;
-  at ≥1024 px it is fixed and never scrolls away.
+- The incident dock hides below 900 px so the wall keeps its width on small
+  screens; at ≥900 px it is fixed and never scrolls away. The Alerts workspace is
+  the fallback on smaller screens.
 - One typeface pair only: Barlow for UI, IBM Plex Mono for timecode, IDs and
   counters. Latin subsets only, to keep the bundle small.
-- The queue is deliberately empty rather than seeded with fake incidents. The
-  copy says which milestone fills it.
+- The queue polls the incident API and is never seeded with fake incidents: an
+  empty state names what has to happen before an incident appears.
+- Evidence snapshots are fetched as blobs with the bearer token. A bare
+  `<img src>` cannot send `Authorization`, and cookies are not used.
 

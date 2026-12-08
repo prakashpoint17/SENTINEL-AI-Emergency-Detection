@@ -181,7 +181,7 @@ def _audit(db: Session, incident: Incident, action: str, user: User, meta: dict,
 
 
 def acknowledge(db: Session, incident: Incident, user: User, ip: str | None = None) -> Incident:
-    _move(db, incident, "acknowledged", actor=user.email, reason="acknowledged by operator")
+    _move(db, incident, "acknowledged", actor=user.email, reason="acknowledged")
     incident.acked_at = utcnow()
     incident.acked_by = user.email
     _audit(db, incident, "incident.acknowledged", user, {"camera": incident.camera_name}, ip)
