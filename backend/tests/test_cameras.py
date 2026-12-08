@@ -142,6 +142,21 @@ def test_list_supports_search_and_pagination(client, admin_headers):
     assert len(paged) == 1
 
 
+def test_patch_to_existing_name_returns_conflict(client, admin_headers):
+    first = client.post(f"{API}/cameras", json=camera_payload(name="CAM-A"), headers=admin_headers)
+    second = client.post(f"{API}/cameras", json=camera_payload(name="CAM-B"), headers=admin_headers)
+    assert first.status_code == 201
+    assert second.status_code == 201
+
+    response = client.patch(
+        f"{API}/cameras/{second.json()['id']}",
+        json={"name": "CAM-A"},
+        headers=admin_headers,
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "camera.exists"
+
+
 def test_delete_camera(client, admin_headers):
     created = client.post(f"{API}/cameras", json=camera_payload(), headers=admin_headers).json()
     response = client.delete(f"{API}/cameras/{created['id']}", headers=admin_headers)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import ValidationError
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import client_ip, get_db, require_capability
@@ -91,9 +92,6 @@ def create_camera(
     db: Session = Depends(get_db),
     user: User = Depends(require_capability("camera:write")),
 ) -> CameraOut:
-    if db.scalar(select(Camera).where(Camera.name == payload.name)) is not None:
-        raise api_error(409, "camera.exists", "A camera with this name already exists")
-
     camera = Camera(
         name=payload.name,
         location=payload.location,
@@ -119,7 +117,13 @@ def create_camera(
         meta={"name": camera.name, "source_type": camera.source_type},
         ip=client_ip(request),
     )
-    db.commit()
+    # The unique constraint on Camera.name is the authority. Checking first and
+    # inserting afterwards would leave a race window; map the integrity error.
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise api_error(409, "camera.exists", "A camera with this name already exists") from exc
     db.refresh(camera)
     return _serialize(camera)
 
@@ -165,11 +169,6 @@ def update_camera(
     except ValidationError as exc:
         raise api_error(422, "camera.invalid", str(exc)) from exc
 
-    if merged.name != camera.name:
-        conflict = db.scalar(select(Camera).where(Camera.name == merged.name))
-        if conflict is not None and conflict.id != camera.id:
-            raise api_error(409, "camera.exists", "A camera with this name already exists")
-
     for field in MUTABLE_FIELDS:
         setattr(camera, field, getattr(merged, field))
     camera.stream_url_enc = encrypt_secret(merged.stream_url)
@@ -183,7 +182,11 @@ def update_camera(
         meta={"fields": sorted(changes)},
         ip=client_ip(request),
     )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise api_error(409, "camera.exists", "A camera with this name already exists") from exc
     db.refresh(camera)
     return _serialize(camera)
 
