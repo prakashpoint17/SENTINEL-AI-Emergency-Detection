@@ -3,6 +3,8 @@
     uv run python scripts/register_samples.py
 
 Idempotent: re-running updates the existing rows instead of duplicating them.
+A folder may hold its own footage under any name: `<kind>_demo.mp4` is preferred,
+otherwise the first video file in the folder is used.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from app.db.session import SessionLocal, init_db  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
 SAMPLES = ROOT / "data" / "samples"
+VIDEO_SUFFIXES = {".mp4", ".avi", ".mkv", ".mov", ".m4v"}
 
 MODULES = {
     "corridor": {"fall": True, "violence": True, "panic": True},
@@ -37,6 +40,17 @@ ZONES = {
 }
 
 
+def pick_clip(kind: str) -> Path | None:
+    preferred = SAMPLES / kind / f"{kind}_demo.mp4"
+    if preferred.is_file():
+        return preferred
+    folder = SAMPLES / kind
+    if not folder.is_dir():
+        return None
+    candidates = sorted(path for path in folder.iterdir() if path.suffix.lower() in VIDEO_SUFFIXES)
+    return candidates[0] if candidates else None
+
+
 def main() -> None:
     if not SAMPLES.is_dir():
         raise SystemExit("no samples found; run scripts/make_demo_clips.py first")
@@ -45,9 +59,9 @@ def main() -> None:
     registered = 0
     with SessionLocal() as db:
         for kind in MODULES:
-            clip = SAMPLES / kind / f"{kind}_demo.mp4"
-            if not clip.is_file():
-                print(f"skip {kind}: {clip.relative_to(ROOT)} missing")
+            clip = pick_clip(kind)
+            if clip is None:
+                print(f"skip {kind}: no video in data/samples/{kind}/")
                 continue
 
             name = f"CAM-SIM-{kind.upper()}"

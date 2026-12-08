@@ -184,10 +184,25 @@ three consecutive 2 fps samples: the live loop correctly opens **no** incident.
 `scripts/run_fire_inference.py` does produce detections and one confirmed event on
 the clip when sampling every second frame, which is how the model was validated.
 
-This is a footage problem, not a pipeline problem. A real fire clip in
-`data/samples/fire/` (same layout, rerun `scripts/register_samples.py`) is required
-for the recorded demo. Do not lower the confidence threshold to force the synthetic
-clip through: that would trade a real precision guarantee for a visual.
+This is a footage problem, not a pipeline problem. Do not lower the confidence
+threshold to force the synthetic clip through: that would trade a real precision
+guarantee for a visual.
+
+## Using real footage in the demo
+
+1. Put a clip in `data/samples/fire/` — `.mp4`, `.avi`, `.mkv`, `.mov` or `.m4v`,
+   any name. `data/` is gitignored, so the video never enters the repository.
+2. Run `uv run python scripts/register_samples.py`. It re-points `CAM-SIM-FIRE` at
+   that file and leaves the other sample cameras untouched.
+3. Restart the API (`uv run uvicorn app.main:app --app-dir backend --port 8000`).
+   The wall preview shows the clip within a few seconds.
+4. Expect the first incident after three consecutive sampled hits — roughly two
+   seconds of clear fire or smoke — with the snapshot written under
+   `data/evidence/incidents/<date>/`.
+
+Use footage you may redistribute or show: your own recording, a written-permission
+clip, or a stock clip whose licence permits it. Record the source and licence in
+your report; this repository cannot grant rights to third-party video.
 
 ## Failure handling
 
@@ -216,8 +231,12 @@ after warm-up, sampled from the synthetic fire clip:
 
 At 0.27–0.55 s/frame, one camera can be checked 2–4 times per second, which is
 enough for a fire check on a sampled stream (the pipeline samples rather than
-decoding every frame). It is **not** enough for every module on one CPU at once;
-that is what ONNX INT8 export and per-camera sampling policy are for.
+decoding every frame). Under load — API, browser previews and one inference
+thread on the same four CPU threads — the live loop reports 0.6–0.9 s/frame, so
+the effective rate is about 1 detection/s. That is why the loop samples by
+deadline instead of queueing every frame. It is **not** enough for every module on
+one CPU at once; that is what ONNX INT8 export and per-camera sampling policy are
+for.
 
 ## Current integration status
 
