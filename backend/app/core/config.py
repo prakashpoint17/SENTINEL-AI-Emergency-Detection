@@ -57,6 +57,19 @@ class Settings(BaseSettings):
     preview_fps: int = 8
     reconnect_max_seconds: int = 20
 
+    # Detection (milestone 3). Checkpoints load lazily on the first frame.
+    fire_model_path: Path = BASE_DIR / "backend" / "models" / "fire" / "joint_yolo.pt"
+    fire_model_name: str = "wildfire-edge-sentinel/joint_yolo"
+    fire_imgsz: int = 960
+    fire_confidence: float = 0.40
+    smoke_confidence: float = 0.40
+    detection_device: str = "cpu"
+
+    # Temporal verification, separate from inference.
+    detection_confirm_hits: int = 3
+    detection_window: int = 5
+    detection_cooldown_seconds: float = 30.0
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

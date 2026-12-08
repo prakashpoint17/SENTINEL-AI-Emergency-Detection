@@ -63,6 +63,18 @@ The wall then streams those clips through the real ingestion pipeline. Replace a
 `data/samples/<kind>/*.mp4` with recorded footage later; the registry entry keeps
 working. See `docs/INGESTION.md` for states, backoff and the preview protocol.
 
+### Fire / smoke plugin
+
+```powershell
+uv run python scripts/run_fire_inference.py --download      # ~20 MB checkpoint
+uv run python scripts/run_fire_inference.py --source data/samples/fire --save
+```
+
+Uses the community YOLO11s checkpoint *Wildfire Edge Sentinel* (`smoke`, `fire`),
+**AGPL-3.0**, trained on D-Fire and lookout-tower footage — not on this
+platform's CCTV. Raw inference and temporal confirmation (3 consecutive hits,
+30 s cooldown) are reported separately. Details and limits: `docs/DETECTION.md`.
+
 ## Tests
 
 ```powershell

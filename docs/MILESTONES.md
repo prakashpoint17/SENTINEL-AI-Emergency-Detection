@@ -55,10 +55,29 @@ Free-tier build, no AWS. One milestone at a time: implement, test, report.
 - 44 tests total (+14): ring eviction, file EOF/loop, missing file, worker pacing and
   stop, supervisor config-change restart, status/gating, WS auth and frame delivery.
 
-## Milestone 3 — next
+## Milestone 3 — fire/smoke plugin (partial)
 
-Plugin registry + shared perception pass (YOLOv8n, pose model, ByteTrack), fire/smoke
-plugin with temporal flicker rejection, incident state machine and incident tables.
+- Plugin contract + registry: `backend/app/detection/`. Detections are grouped per
+  event type, boxes normalized to 0..1, and every result names its checkpoint by
+  SHA-256 prefix.
+- `FireSmokeDetector` loads the community YOLO11s checkpoint `joint_yolo.pt`
+  (Wildfire Edge Sentinel, AGPL-3.0) lazily; class names are read from
+  `model.names`, thresholds are configurable per class.
+- Missing/corrupt checkpoints and inference failures raise typed errors instead of
+  killing the loop; `health()` records the last failure and latency.
+- `TemporalFilter` confirms only after N consecutive hits with a cooldown,
+  independent of any model; 27 new unit tests cover mapping, thresholds,
+  normalization, failures, registry and confirmation logic.
+- CLI: `scripts/run_fire_inference.py` for images/videos, with checksum-verified
+  `--download`.
+- **Not wired yet**: no detector thread consumes the ring buffer, so no fire
+  incident reaches the dashboard. Incident tables and the FSM are the next step.
+
+## Milestone 3 — remaining
+
+Shared perception thread over the ring buffer (YOLOv8n + pose + ByteTrack), the
+fire plugin wired end to end, incident state machine and incident tables, plus
+stage-2 verification.
 
 ## Free-tier substitutions
 

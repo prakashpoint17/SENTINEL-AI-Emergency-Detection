@@ -8,6 +8,7 @@ dependencies = [
     "cryptography>=51.0.1",
     "fastapi>=0.165.2",
     "httpx>=0.29.0",
+    "huggingface-hub>=2.6.0",
     "imageio-ffmpeg>=0.8.2",
     "numpy>=2.5.5",
     "opencv-python-headless>=5.1.0.95",
@@ -16,6 +17,7 @@ dependencies = [
     "pyjwt[crypto]>=2.15.1",
     "python-multipart>=0.0.34",
     "sqlalchemy>=2.1.10",
+    "ultralytics>=8.4.230",
     "uvicorn[standard]>=0.56.0",
 ]
 
