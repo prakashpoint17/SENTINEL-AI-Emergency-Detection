@@ -38,6 +38,8 @@ from app.services.evidence import write_snapshot
 log = logging.getLogger(__name__)
 
 REFRESH_SECONDS = 3.0
+FAST_MODULES: frozenset[str] = frozenset({"fire_smoke", "fall", "panic"})
+HEAVY_MODULES: frozenset[str] = frozenset({"violence", "accident"})
 
 
 @dataclass
@@ -47,6 +49,8 @@ class _CameraState:
     enabled: bool = True
     last_index: int = -1
     last_run: float = 0.0
+    lane_last_index: dict[str, int] = field(default_factory=dict)
+    lane_last_run: dict[str, float] = field(default_factory=dict)
     module_last_run: dict[str, float] = field(default_factory=dict)
     frames: int = 0
     detections: int = 0
@@ -96,6 +100,7 @@ class PerceptionSupervisor:
         self._refreshed_at = 0.0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._heavy_thread: threading.Thread | None = None
         self._last_tick_at: float | None = None
         self._ticks = 0
 
@@ -105,46 +110,78 @@ class PerceptionSupervisor:
         with self._lock:
             if self._thread is not None:
                 return
-            self._thread = threading.Thread(name="perception-loop", target=self._loop, daemon=True)
+            self._thread = threading.Thread(name="perception-fast", target=self._loop, daemon=True)
+            self._heavy_thread = threading.Thread(
+                name="perception-heavy", target=self._heavy_loop, daemon=True
+            )
             self._thread.start()
+            self._heavy_thread.start()
 
     def stop(self) -> None:
         self._stop.set()
-        thread = self._thread
-        if thread is not None:
-            thread.join(timeout=5)
+        for thread in (self._thread, self._heavy_thread):
+            if thread is not None:
+                thread.join(timeout=5)
 
     def _loop(self) -> None:
         interval = max(0.05, 1.0 / max(0.5, self._settings.detection_fps * 4))
         while not self._stop.wait(interval):
             try:
-                self.tick()
+                self.tick(lane="fast", module_filter=FAST_MODULES)
             except Exception:  # noqa: BLE001 - the loop must survive a bad tick
-                log.exception("perception tick failed")
+                log.exception("fast perception tick failed")
+
+    def _heavy_loop(self) -> None:
+        interval = 1.0
+        while not self._stop.wait(interval):
+            try:
+                self.tick(lane="heavy", module_filter=HEAVY_MODULES, min_period=3.0)
+            except Exception:  # noqa: BLE001 - the loop must survive a bad tick
+                log.exception("heavy perception tick failed")
 
     # -- work --------------------------------------------------------------
 
-    def tick(self, now: float | None = None) -> int:
+    def tick(
+        self,
+        now: float | None = None,
+        *,
+        lane: str = "all",
+        module_filter: frozenset[str] | None = None,
+        min_period: float | None = None,
+    ) -> int:
         """One sweep. Returns the number of frames processed (for tests/logs)."""
         current = time.monotonic() if now is None else now
         self._refresh_cameras(current)
-        period = 1.0 / max(0.1, self._settings.detection_fps)
+        period = (
+            min_period
+            if min_period is not None
+            else (1.0 / max(0.1, self._settings.detection_fps))
+        )
         processed = 0
 
-        for camera_id, ring in self._ingest.rings().items():
-            state = self._cameras.get(camera_id)
+        with self._lock:
+            items = list(self._ingest.rings().items())
+            snapshot = [(cid, self._cameras.get(cid), ring) for cid, ring in items]
+
+        for camera_id, state, ring in snapshot:
             if state is None or not state.enabled:
                 continue
-            if current - state.last_run < period:
+            last_run = state.lane_last_run.get(lane, 0.0) if lane != "all" else state.last_run
+            if current - last_run < period:
                 continue
             frame = ring.latest()
-            if frame is None or frame.index == state.last_index:
+            last_idx = state.lane_last_index.get(lane, -1) if lane != "all" else state.last_index
+            if frame is None or frame.index == last_idx:
                 continue
-            state.last_run = current
-            state.last_index = frame.index
+            if lane == "all":
+                state.last_run = current
+                state.last_index = frame.index
+            else:
+                state.lane_last_run[lane] = current
+                state.lane_last_index[lane] = frame.index
             state.frames += 1
             processed += 1
-            self._process(camera_id, state, frame, current)
+            self._process(camera_id, state, frame, current, module_filter=module_filter)
 
         self._ticks += 1
         self._last_tick_at = current
@@ -174,6 +211,8 @@ class PerceptionSupervisor:
                 if previous is not None:
                     state.last_index = previous.last_index
                     state.last_run = previous.last_run
+                    state.lane_last_index = previous.lane_last_index
+                    state.lane_last_run = previous.lane_last_run
                     state.module_last_run = previous.module_last_run
                     state.frames = previous.frames
                     state.detections = previous.detections
@@ -185,8 +224,18 @@ class PerceptionSupervisor:
                     state.last_error_at = previous.last_error_at
             self._cameras = fresh
 
-    def _process(self, camera_id: str, state: _CameraState, frame: Frame, now: float) -> None:
+    def _process(
+        self,
+        camera_id: str,
+        state: _CameraState,
+        frame: Frame,
+        now: float,
+        *,
+        module_filter: frozenset[str] | None = None,
+    ) -> None:
         modules = self._registry.enabled_for(state.modules)
+        if module_filter is not None:
+            modules = [m for m in modules if m in module_filter]
         if not modules:
             return
 

@@ -64,6 +64,9 @@ services:
       MEDIAMTX_RTSP_PORT: 8554
       FFMPEG_BINARY: ffmpeg
       FFPROBE_BINARY: ffprobe
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      TORCH_NUM_THREADS: "2"
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       DATA_DIR: /app/data

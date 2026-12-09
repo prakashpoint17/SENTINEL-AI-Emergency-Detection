@@ -207,7 +207,7 @@ def test_accident_missing_checkpoint_is_reported(tmp_path):
 
 def test_registry_registers_every_module_without_loading_weights():
     registry = build_registry(Settings())
-    assert registry.module_keys() == ["fire_smoke", "fall", "violence", "accident"]
+    assert registry.module_keys() == ["fire_smoke", "fall", "violence", "accident", "panic"]
     health = registry.health()
     assert health["fire_smoke"]["module"] == "fire_smoke"
     assert health["fall"]["loaded"] is False

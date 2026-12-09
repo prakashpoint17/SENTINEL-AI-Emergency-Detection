@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import update
 
 from app.api import (
     analytics,
@@ -24,8 +25,9 @@ from app.api import (
     users,
 )
 from app.core.config import get_settings
+from app.db.models import Camera
 from app.db.seed import seed_database
-from app.db.session import init_db
+from app.db.session import SessionLocal, init_db
 from app.ingest.supervisor import get_supervisor
 from app.pipeline.perception import get_perception
 
@@ -36,6 +38,15 @@ async def lifespan(_app: FastAPI):
     settings.ensure_dirs()
     init_db()
     seed_database()
+    # Simulated streams are in-memory FFmpeg children; none survive a restart.
+    # Disable leftover simulated cameras so Live Monitoring never shows phantom feeds.
+    with SessionLocal() as db:
+        db.execute(
+            update(Camera)
+            .where(Camera.origin == "simulated", Camera.is_enabled.is_(True))
+            .values(is_enabled=False)
+        )
+        db.commit()
     supervisor = get_supervisor()
     perception = get_perception()
     if settings.ingest_enabled:

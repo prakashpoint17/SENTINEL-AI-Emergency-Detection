@@ -21,13 +21,12 @@ from app.db.models import (
     Camera,
     Incident,
     IncidentTransition,
-    NotificationLog,
     User,
     new_id,
     utcnow,
 )
 from app.detection.temporal import ConfirmedEvent
-from app.notifications.broadcast import broadcast_incident
+from app.notifications.broadcast import enqueue_incident_broadcast
 
 STATUSES: tuple[str, ...] = ("open", "acknowledged", "assigned", "escalated", "resolved")
 SEVERITIES: tuple[str, ...] = ("info", "warning", "critical")
@@ -91,20 +90,6 @@ def _move(
     )
 
 
-def _log_deliveries(db: Session, incident_id: str, results: dict[str, bool]) -> None:
-    """Persist one row per outbound channel so the incident page can show delivery."""
-    for channel, ok in results.items():
-        db.add(
-            NotificationLog(
-                incident_id=incident_id,
-                channel=channel,
-                success=ok,
-                detail=None if ok else "failed or channel not configured",
-            )
-        )
-    db.commit()
-
-
 def _publish_ws(incident: Incident, event_type: str) -> None:
     """Best-effort real-time WebSocket push; never break the workflow on failure."""
     with contextlib.suppress(Exception):
@@ -130,9 +115,8 @@ def _publish_ws(incident: Incident, event_type: str) -> None:
 
 
 def _deliver(db: Session, incident: Incident, payload: dict, *, ws_event: str) -> None:
-    results = broadcast_incident(payload)
-    _log_deliveries(db, incident.id, results)
     _publish_ws(incident, ws_event)
+    enqueue_incident_broadcast(payload)
 
 
 def record_event(
@@ -242,8 +226,13 @@ def record_event(
         {
             "incident_id": incident.id,
             "camera_id": incident.camera_id,
+            "camera_name": incident.camera_name or (camera.name if camera else ""),
+            "location": camera.location if camera else "",
+            "floor": camera.floor if camera else "",
+            "zone": camera.zone if camera else "",
             "event_type": incident.event_type,
             "severity": incident.severity,
+            "status": incident.status,
             "confidence": round(incident.confidence, 4),
             "timestamp": incident.last_seen_at.isoformat() if incident.last_seen_at else None,
             "snapshot_path": incident.snapshot_path,

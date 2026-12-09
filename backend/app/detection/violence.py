@@ -99,7 +99,7 @@ class ViolenceDetector:
         model_path: str | Path,
         *,
         model_name: str = DEFAULT_MODEL_NAME,
-        confidence: float = 0.40,
+        confidence: float = 0.62,
         num_frames: int = 16,
         frame_size: int = 224,
         classify_interval_seconds: float = 6.0,

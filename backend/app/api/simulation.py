@@ -38,6 +38,15 @@ def _to_out(simulation) -> SimulationOut:
     return SimulationOut(**simulation.public())
 
 
+def _sync_camera_enabled(db: Session, camera_id: str | None, enabled: bool) -> None:
+    if not camera_id:
+        return
+    camera = db.get(Camera, camera_id)
+    if camera is not None and camera.origin == "simulated" and camera.is_enabled != enabled:
+        camera.is_enabled = enabled
+        db.commit()
+
+
 @router.get("/health", response_model=SimulationHealth)
 def simulation_health(
     _user: User = Depends(require_capability("camera:read")),
@@ -179,41 +188,50 @@ def create_simulation(
 @router.post("/{key}/start", response_model=SimulationOut)
 def start_simulation(
     key: str,
+    db: Session = Depends(get_db),
     _user: User = Depends(require_capability("camera:write")),
 ) -> SimulationOut:
     manager = get_simulation_manager()
     try:
-        return _to_out(manager.start(key))
+        simulation = manager.start(key)
     except KeyError as exc:
         raise api_error(404, "simulation.not_found", "Simulation not found") from exc
     except (ValueError, RuntimeError) as exc:
         raise api_error(400, "simulation.start_failed", str(exc)) from exc
+    _sync_camera_enabled(db, simulation.camera_id, True)
+    return _to_out(simulation)
 
 
 @router.post("/{key}/stop", response_model=SimulationOut)
 def stop_simulation(
     key: str,
+    db: Session = Depends(get_db),
     _user: User = Depends(require_capability("camera:write")),
 ) -> SimulationOut:
     manager = get_simulation_manager()
     try:
-        return _to_out(manager.stop(key))
+        simulation = manager.stop(key)
     except KeyError as exc:
         raise api_error(404, "simulation.not_found", "Simulation not found") from exc
+    _sync_camera_enabled(db, simulation.camera_id, False)
+    return _to_out(simulation)
 
 
 @router.post("/{key}/restart", response_model=SimulationOut)
 def restart_simulation(
     key: str,
+    db: Session = Depends(get_db),
     _user: User = Depends(require_capability("camera:write")),
 ) -> SimulationOut:
     manager = get_simulation_manager()
     try:
-        return _to_out(manager.restart(key))
+        simulation = manager.restart(key)
     except KeyError as exc:
         raise api_error(404, "simulation.not_found", "Simulation not found") from exc
     except (ValueError, RuntimeError) as exc:
         raise api_error(400, "simulation.start_failed", str(exc)) from exc
+    _sync_camera_enabled(db, simulation.camera_id, True)
+    return _to_out(simulation)
 
 
 @router.delete("/{key}", status_code=status.HTTP_204_NO_CONTENT)

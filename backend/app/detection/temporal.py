@@ -13,6 +13,7 @@ future plugin (fall, fight, accident).
 
 from __future__ import annotations
 
+import threading
 from collections import deque
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -85,6 +86,7 @@ class TemporalFilter:
 
     def __init__(self, policy: TemporalPolicy | None = None) -> None:
         self.policy = policy or TemporalPolicy()
+        self._lock = threading.RLock()
         self._tracks: dict[tuple[str, str], _Track] = {}
 
     def update(
@@ -103,6 +105,22 @@ class TemporalFilter:
         when faster plugins run between their intervals.
         """
         observed_at = now or datetime.now(UTC)
+        with self._lock:
+            return self._update_locked(
+                detections,
+                observed_at=observed_at,
+                camera_ids=camera_ids,
+                evaluated_event_types=evaluated_event_types,
+            )
+
+    def _update_locked(
+        self,
+        detections: list[Detection],
+        *,
+        observed_at: datetime,
+        camera_ids: Iterable[str] | None,
+        evaluated_event_types: Iterable[str] | None,
+    ) -> list[ConfirmedEvent]:
         observed: dict[tuple[str, str], Detection] = {
             (item.camera_id, item.event_type): item
             for item in detections
@@ -181,22 +199,24 @@ class TemporalFilter:
                 del self._tracks[key]
 
     def reset(self, camera_id: str | None = None) -> None:
-        if camera_id is None:
-            self._tracks.clear()
-            return
-        for key in [key for key in self._tracks if key[0] == camera_id]:
-            del self._tracks[key]
+        with self._lock:
+            if camera_id is None:
+                self._tracks.clear()
+                return
+            for key in [key for key in self._tracks if key[0] == camera_id]:
+                del self._tracks[key]
 
     def state(self) -> dict[str, Any]:
-        return {
-            f"{camera_id}:{event_type}": {
-                "hits": sum(track.hits),
-                "window": track.hits.maxlen,
-                "confidence": round(track.confidence, 4),
-                "last_seen": track.last_seen.isoformat(),
-                "last_confirmed": (
-                    track.last_confirmed_at.isoformat() if track.last_confirmed_at else None
-                ),
+        with self._lock:
+            return {
+                f"{camera_id}:{event_type}": {
+                    "hits": sum(track.hits),
+                    "window": track.hits.maxlen,
+                    "confidence": round(track.confidence, 4),
+                    "last_seen": track.last_seen.isoformat(),
+                    "last_confirmed": (
+                        track.last_confirmed_at.isoformat() if track.last_confirmed_at else None
+                    ),
+                }
+                for (camera_id, event_type), track in self._tracks.items()
             }
-            for (camera_id, event_type), track in self._tracks.items()
-        }

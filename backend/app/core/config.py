@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     debug: bool = True
     api_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:5173"
+    frontend_url: str = "http://localhost:5173"
 
     jwt_secret: str = "change-me-in-production"
     jwt_algorithm: str = "HS256"
@@ -80,7 +81,7 @@ class Settings(BaseSettings):
         BASE_DIR / "backend" / "models" / "violence" / "final_x3d_realtime.pt"
     )
     violence_model_name: str = "visionlab-ai/school-violence-x3d-m"
-    violence_confidence: float = 0.40
+    violence_confidence: float = 0.62
     violence_num_frames: int = 16
     violence_frame_size: int = 224
     violence_classify_interval_seconds: float = 6.0
@@ -114,7 +115,7 @@ class Settings(BaseSettings):
     mediamtx_host: str = "127.0.0.1"
     mediamtx_rtsp_port: int = 8554
     simulation_stream_prefix: str = "sim"
-    simulation_start_timeout_seconds: float = 12.0
+    simulation_start_timeout_seconds: float = 20.0
     simulation_max_streams: int = 16
 
     # Schema. Dev default runs Alembic; tests switch this off and use create_all.
