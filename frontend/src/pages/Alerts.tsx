@@ -14,6 +14,7 @@ import type { Incident, IncidentDetail, IncidentSeverity, IncidentStatus } from 
 import { useIncidents } from "../api/useIncidents";
 import { useAuth } from "../auth/AuthContext";
 import { can } from "../auth/capabilities";
+import Breadcrumbs from "../components/Breadcrumbs";
 import { Tally, type TallyState } from "../components/Tally";
 import { tokens } from "../theme";
 
@@ -423,6 +424,7 @@ export function Alerts() {
 
   return (
     <Box>
+      <Breadcrumbs />
       <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2 }}>
         <Typography sx={{ fontSize: 13, color: "text.secondary", mr: "auto" }}>
           {summary ? `${summary.active} active · ${summary.by_status.resolved} resolved` : "incidents"}

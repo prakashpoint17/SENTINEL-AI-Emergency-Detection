@@ -63,6 +63,28 @@ def create_refresh_token(subject: str, role: str) -> str:
     return _create_token(subject, role, "refresh", timedelta(days=settings.refresh_token_days))
 
 
+def create_reset_token(subject: str, password_hash: str) -> str:
+    """Short-lived password reset token bound to the current password hash.
+
+    The hash fingerprint means a token stops working as soon as the password is
+    changed, so a leaked link cannot be replayed. In production this token is
+    emailed; the dev build returns it from `/auth/forgot-password` so the reset
+    flow can be demonstrated without an SMTP provider.
+    """
+    settings = get_settings()
+    now = datetime.now(UTC)
+    payload: dict[str, Any] = {
+        "sub": str(subject),
+        "typ": "reset",
+        "pwd": password_hash[-12:],
+        "iat": int(now.timestamp()),
+        "nbf": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=30)).timestamp()),
+        "jti": uuid.uuid4().hex,
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
 def decode_token(token: str, expected_type: str = "access") -> dict[str, Any]:
     settings = get_settings()
     try:

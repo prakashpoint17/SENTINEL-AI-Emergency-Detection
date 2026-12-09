@@ -51,6 +51,7 @@ function usePreview(cameraId: string, enabled: boolean) {
   useEffect(() => {
     if (!enabled) {
       setState("disabled");
+      setFrameUrl(null);
       return;
     }
     const token = tokenStore.access();

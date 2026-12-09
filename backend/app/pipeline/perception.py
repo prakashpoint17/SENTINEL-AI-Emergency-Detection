@@ -190,6 +190,9 @@ class PerceptionSupervisor:
 
         observed_at = datetime.now(UTC)
         seen_types: set[str] = set()
+        motion_checked: set[str] = set()
+        motion_ok: dict[str, bool] = {}
+        batch: list[Detection] = []
         for module_key in modules:
             plugin = self._registry.maybe(module_key)
             if plugin is None:  # pragma: no cover - enabled_for only returns registered keys
@@ -226,27 +229,40 @@ class PerceptionSupervisor:
             check_motion = self._verifier is not None and bool(
                 getattr(plugin, "structural_verification", True)
             )
-            motion_ok: dict[str, bool] = {}
             if check_motion:
                 for detection in detections:
+                    motion_checked.add(detection.event_type)
                     motion_ok[detection.event_type] = self._verifier.evaluate(
                         camera_id, detection.event_type, frame, detection.bounding_boxes
                     )
 
-            for event in self._temporal.update(detections, now=observed_at):
-                state.confirmed += 1
-                if check_motion and not motion_ok.get(event.event_type, False):
-                    state.rejected_static += 1
-                    log.info(
-                        "rejected static %s on %s (no structural change)",
-                        event.event_type,
-                        state.name,
-                    )
-                    continue
-                try:
-                    self._persist(event, frame, camera_id)
-                except Exception:  # noqa: BLE001 - DB trouble is reported, not fatal
-                    log.exception("could not record incident for camera %s", camera_id)
+            batch.extend(detections)
+
+        # One temporal update per sampled frame, scoped to this camera. Feeding
+        # the filter once per module would make every other module's silence
+        # look like a miss for this one, so no signal could ever reach
+        # `min_hits` consecutive hits; scoping also stops cameras resetting each
+        # other's counters.
+        for event in self._temporal.update(
+            batch, now=observed_at, camera_ids=[camera_id]
+        ):
+            state.confirmed += 1
+            if (
+                self._verifier is not None
+                and event.event_type in motion_checked
+                and not motion_ok.get(event.event_type, False)
+            ):
+                state.rejected_static += 1
+                log.info(
+                    "rejected static %s on %s (no structural change)",
+                    event.event_type,
+                    state.name,
+                )
+                continue
+            try:
+                self._persist(event, frame, camera_id)
+            except Exception:  # noqa: BLE001 - DB trouble is reported, not fatal
+                log.exception("could not record incident for camera %s", camera_id)
 
         if self._verifier is not None:
             # A signal that disappears must not be compared with a much later
@@ -285,6 +301,10 @@ class PerceptionSupervisor:
         state.last_error_at = time.monotonic()
 
     # -- inspection --------------------------------------------------------
+
+    def module_keys(self) -> list[str]:
+        """Registered detector module keys, in registration order."""
+        return self._registry.module_keys()
 
     def health(self) -> dict[str, Any]:
         with self._lock:

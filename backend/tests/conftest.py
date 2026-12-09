@@ -18,6 +18,7 @@ os.environ["FERNET_KEY"] = ""
 os.environ["INGEST_ENABLED"] = "false"
 os.environ["DETECTION_ENABLED"] = "false"
 os.environ["MIGRATIONS_ENABLED"] = "false"
+os.environ["DEBUG"] = "true"
 
 from app.db import session as db_session  # noqa: E402
 from app.db.models import Base  # noqa: E402

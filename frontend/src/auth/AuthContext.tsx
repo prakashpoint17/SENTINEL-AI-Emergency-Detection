@@ -40,7 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus("authenticated");
         }
       } catch {
-        tokenStore.clear();
+        // An aborted request (page navigation, tab close) is not an auth failure.
+        // The shared client already clears tokens when a refresh genuinely fails.
         if (!cancelled) {
           setUser(null);
           setStatus("anonymous");

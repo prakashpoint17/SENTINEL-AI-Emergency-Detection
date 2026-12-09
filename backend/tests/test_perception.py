@@ -76,6 +76,18 @@ class SlowDetector(FakeDetector):
         ]
 
 
+class SilentDetector(FakeDetector):
+    """A module that is evaluated every frame but never detects anything."""
+
+    module_key = "fall"
+    name = "silent fall"
+    structural_verification = False
+
+    def detect(self, frame: Frame, *, observed_at: datetime | None = None) -> list[Detection]:
+        self.calls += 1
+        return []
+
+
 class FakeIngest:
     def __init__(self, rings: dict[str, FrameRing]) -> None:
         self._rings = rings
@@ -205,6 +217,34 @@ def test_repeat_frame_is_not_processed_twice(client):
     assert first == 1
     assert second == 0
     assert detector.calls == 1
+
+
+def test_two_modules_do_not_reset_each_others_counters(client):
+    """Regression: a silent detector must not reset a loud one's hit counter.
+
+    The temporal filter used to be fed once per module, so every other module's
+    empty result counted as a miss and no incident could ever be confirmed.
+    """
+    camera = _camera(modules={"fire_smoke": True, "fall": True})
+    ring = FrameRing()
+    registry = PluginRegistry()
+    registry.register(FakeDetector())
+    registry.register(SilentDetector())
+    supervisor = PerceptionSupervisor(
+        settings=_settings(),
+        registry=registry,
+        ingest=FakeIngest({camera.id: ring}),
+        snapshot_writer=lambda *args, **kwargs: "snapshots/test.jpg",
+    )
+
+    for index in range(3):
+        ring.put(_frame(camera.id, index))
+        supervisor.tick(now=100.0 + index * 0.01)
+
+    with SessionLocal() as db:
+        rows = db.scalars(select(Incident)).all()
+    assert len(rows) == 1
+    assert rows[0].event_type == "fire"
 
 
 def test_module_interval_limits_heavy_plugins(client):

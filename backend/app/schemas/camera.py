@@ -12,6 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SourceType = Literal["rtsp", "file", "webcam", "screen", "upload"]
+CameraOrigin = Literal["physical", "simulated"]
 
 URL_REQUIRED_TYPES = frozenset({"rtsp", "file", "upload", "screen"})
 
@@ -22,6 +23,7 @@ class CameraCreate(BaseModel):
     floor: str = Field(default="", max_length=40)
     zone: str = Field(default="", max_length=80)
     source_type: SourceType = "rtsp"
+    origin: CameraOrigin = "physical"
     stream_url: str | None = Field(default=None, max_length=1024)
     loop: bool = False
     fps_target: int = Field(default=10, ge=1, le=30)
@@ -56,6 +58,7 @@ class CameraUpdate(BaseModel):
     floor: str | None = Field(default=None, max_length=40)
     zone: str | None = Field(default=None, max_length=80)
     source_type: SourceType | None = None
+    origin: CameraOrigin | None = None
     stream_url: str | None = Field(default=None, max_length=1024)
     loop: bool | None = None
     fps_target: int | None = Field(default=None, ge=1, le=30)
@@ -75,6 +78,7 @@ class CameraOut(BaseModel):
     floor: str
     zone: str
     source_type: str
+    origin: str
     stream_url: str | None
     has_credentials: bool
     loop: bool

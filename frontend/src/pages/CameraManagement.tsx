@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import {
   Box,
   Button,
@@ -10,11 +10,15 @@ import {
   Typography,
 } from "@mui/material";
 import { api, describeError } from "../api/client";
+import { Link as RouterLink } from "react-router-dom";
 import type { Camera, SourceType } from "../api/types";
 import { useCameras } from "../api/useCameras";
 import { useAuth } from "../auth/AuthContext";
 import { can } from "../auth/capabilities";
 import { Tally } from "../components/Tally";
+import Breadcrumbs from "../components/Breadcrumbs";
+import { useToast } from "../components/ToastProvider";
+import { PageHeader } from "../components/ui";
 import { tokens } from "../theme";
 
 const MODULES = [
@@ -57,16 +61,20 @@ const EMPTY_FORM: FormState = {
 
 function locationLine(camera: Camera): string {
   return (
-    [camera.location, camera.floor && `L${camera.floor}`, camera.zone].filter(Boolean).join(" · ") ||
+    [camera.location, camera.floor && `L${camera.floor}`, camera.zone].filter(Boolean).join(" ┬╖ ") ||
     "unassigned"
   );
 }
 
-export function Cameras() {
+export function CameraManagement() {
+  const { showToast } = useToast();
   const { cameras, loading, error, reload } = useCameras();
   const { user } = useAuth();
   const writable = can(user?.role, "camera:write");
   const deletable = can(user?.role, "camera:delete");
+
+  const [query, setQuery] = useState("");
+  const [zoneFilter, setZoneFilter] = useState("");
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -105,9 +113,12 @@ export function Cameras() {
       await api.post<Camera>("/cameras", payload);
       setForm(EMPTY_FORM);
       setNotice("Camera added.");
+      showToast({ title: "Camera registered", description: payload.name, severity: "success" });
       await reload();
     } catch (caught) {
-      setFormError(describeError(caught));
+      const message = describeError(caught);
+      setFormError(message);
+      showToast({ title: "Failed to add camera", description: message, severity: "critical" });
     } finally {
       setSaving(false);
     }
@@ -117,9 +128,16 @@ export function Cameras() {
     setActionError(null);
     try {
       await api.patch<Camera>(`/cameras/${camera.id}`, { is_enabled: !camera.is_enabled });
+      showToast({
+        title: camera.is_enabled ? "Camera disabled" : "Camera enabled",
+        description: camera.name,
+        severity: "info",
+      });
       await reload();
     } catch (caught) {
-      setActionError(describeError(caught));
+      const message = describeError(caught);
+      setActionError(message);
+      showToast({ title: "Update failed", description: message, severity: "critical" });
     }
   }
 
@@ -128,25 +146,72 @@ export function Cameras() {
     setActionError(null);
     try {
       await api.delete(`/cameras/${camera.id}`);
+      showToast({ title: "Camera removed", description: camera.name, severity: "warning" });
       await reload();
     } catch (caught) {
-      setActionError(describeError(caught));
+      const message = describeError(caught);
+      setActionError(message);
+      showToast({ title: "Delete failed", description: message, severity: "critical" });
     }
   }
 
   const urlRequired = form.source_type !== "webcam";
 
+  const zones = Array.from(new Set(cameras.map((camera) => camera.zone).filter(Boolean))).sort();
+  const needle = query.trim().toLowerCase();
+  const visible = cameras.filter((camera) => {
+    if (zoneFilter && camera.zone !== zoneFilter) return false;
+    if (!needle) return true;
+    return [camera.name, camera.location, camera.zone, camera.floor]
+      .join(" ")
+      .toLowerCase()
+      .includes(needle);
+  });
+
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", xl: "1fr 400px" }, gap: 3 }}>
-      <Box>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 1.5 }}>
-          <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-            {loading ? "loading" : `${cameras.length} registered`}
-          </Typography>
-          <Button size="small" onClick={() => void reload()} sx={{ ml: "auto" }}>
-            Refresh
-          </Button>
-        </Box>
+    <Box>
+      <Breadcrumbs />
+      <PageHeader
+        title="Cameras"
+        description="Registry of physical and simulated camera sources feeding the perception loop."
+      />
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", xl: "1fr 400px" }, gap: 3 }}>
+        <Box>
+          <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 1.5 }}>
+            <TextField
+              size="small"
+              placeholder="Search name, location, zone"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              sx={{ minWidth: 220 }}
+            />
+            <TextField
+              select
+              size="small"
+              label="Zone"
+              value={zoneFilter}
+              onChange={(event) => setZoneFilter(event.target.value)}
+              sx={{ minWidth: 150 }}
+            >
+              <MenuItem value="">All zones</MenuItem>
+              {zones.map((zone) => (
+                <MenuItem key={zone} value={zone}>
+                  {zone}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
+              {loading ? "loading" : `${visible.length} of ${cameras.length}`}
+            </Typography>
+            <Button size="small" onClick={() => void reload()} sx={{ ml: "auto" }}>
+              Refresh
+            </Button>
+            {writable && (
+              <Button size="small" component={RouterLink} to="/simulation/lab">
+                Simulation lab
+              </Button>
+            )}
+          </Stack>
 
         {error && (
           <Typography role="alert" sx={{ fontSize: 12.5, color: "error.main", mb: 1.5 }}>
@@ -181,7 +246,7 @@ export function Cameras() {
             <span />
           </Box>
 
-          {!loading && cameras.length === 0 && (
+          {!loading && visible.length === 0 && (
             <Box sx={{ px: 2, py: 4 }}>
               <Typography sx={{ fontSize: 13 }}>No cameras configured.</Typography>
               <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.5 }}>
@@ -190,7 +255,7 @@ export function Cameras() {
             </Box>
           )}
 
-          {cameras.map((camera) => {
+          {visible.map((camera) => {
             const active = Object.entries(camera.modules)
               .filter(([, enabled]) => enabled)
               .map(([key]) => MODULES.find((module) => module.key === key)?.label ?? key);
@@ -219,6 +284,22 @@ export function Cameras() {
                   <Typography sx={{ fontSize: 13, fontWeight: 600 }} noWrap>
                     {camera.name}
                   </Typography>
+                  {camera.origin === "simulated" && (
+                    <Typography
+                      sx={{
+                        fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
+                        fontSize: 9,
+                        letterSpacing: "0.06em",
+                        px: 0.6,
+                        py: 0.1,
+                        border: "1px solid",
+                        borderColor: "divider",
+                        color: "text.secondary",
+                      }}
+                    >
+                      SIM
+                    </Typography>
+                  )}
                 </Stack>
 
                 <Typography
@@ -248,6 +329,14 @@ export function Cameras() {
                 </Typography>
 
                 <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                  <Button
+                    size="small"
+                    color="inherit"
+                    component={RouterLink}
+                    to={`/camera/${camera.id}`}
+                  >
+                    View
+                  </Button>
                   {writable && (
                     <Button size="small" color="inherit" onClick={() => void toggle(camera)}>
                       {camera.is_enabled ? "Disable" : "Enable"}
@@ -428,7 +517,7 @@ export function Cameras() {
             )}
 
             <Button type="submit" variant="contained" disabled={saving} sx={{ height: 38 }}>
-              {saving ? "Saving…" : "Add camera"}
+              {saving ? "SavingΓÇª" : "Add camera"}
             </Button>
           </Stack>
         </Box>
@@ -449,6 +538,7 @@ export function Cameras() {
           </Typography>
         </Box>
       )}
+      </Box>
     </Box>
   );
 }

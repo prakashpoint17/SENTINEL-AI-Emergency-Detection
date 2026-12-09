@@ -8,6 +8,7 @@ silently overwriting state.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from datetime import timedelta
 
@@ -16,8 +17,17 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit
 from app.core.config import get_settings
-from app.db.models import Camera, Incident, IncidentTransition, User, new_id, utcnow
+from app.db.models import (
+    Camera,
+    Incident,
+    IncidentTransition,
+    NotificationLog,
+    User,
+    new_id,
+    utcnow,
+)
 from app.detection.temporal import ConfirmedEvent
+from app.notifications.broadcast import broadcast_incident
 
 STATUSES: tuple[str, ...] = ("open", "acknowledged", "assigned", "escalated", "resolved")
 SEVERITIES: tuple[str, ...] = ("info", "warning", "critical")
@@ -81,6 +91,50 @@ def _move(
     )
 
 
+def _log_deliveries(db: Session, incident_id: str, results: dict[str, bool]) -> None:
+    """Persist one row per outbound channel so the incident page can show delivery."""
+    for channel, ok in results.items():
+        db.add(
+            NotificationLog(
+                incident_id=incident_id,
+                channel=channel,
+                success=ok,
+                detail=None if ok else "failed or channel not configured",
+            )
+        )
+    db.commit()
+
+
+def _publish_ws(incident: Incident, event_type: str) -> None:
+    """Best-effort real-time WebSocket push; never break the workflow on failure."""
+    with contextlib.suppress(Exception):
+        from app.api.events import incident_event
+
+        incident_event(
+            incident.id,
+            event_type,
+            {
+                "incident_id": incident.id,
+                "camera_id": incident.camera_id,
+                "camera_name": incident.camera_name,
+                "event_type": incident.event_type,
+                "severity": incident.severity,
+                "status": incident.status,
+                "confidence": round(incident.confidence, 4),
+                "detection_count": incident.detection_count,
+                "last_seen_at": (
+                    incident.last_seen_at.isoformat() if incident.last_seen_at else None
+                ),
+            },
+        )
+
+
+def _deliver(db: Session, incident: Incident, payload: dict, *, ws_event: str) -> None:
+    results = broadcast_incident(payload)
+    _log_deliveries(db, incident.id, results)
+    _publish_ws(incident, ws_event)
+
+
 def record_event(
     db: Session,
     *,
@@ -117,6 +171,22 @@ def record_event(
         incident.model_version = event.model_version
         db.commit()
         db.refresh(incident)
+        # Broadcast after every update so operators get a fresh alert
+        _deliver(
+            db,
+            incident,
+            {
+                "incident_id": incident.id,
+                "camera_id": incident.camera_id,
+                "event_type": incident.event_type,
+                "severity": incident.severity,
+                "confidence": round(incident.confidence, 4),
+                "timestamp": incident.last_seen_at.isoformat() if incident.last_seen_at else None,
+                "snapshot_path": incident.snapshot_path,
+                "message": f"{incident.event_type} confirmed ({incident.detection_count} hits)",
+            },
+            ws_event="update_incident",
+        )
         return incident, False
 
     incident_id = new_id()
@@ -165,6 +235,22 @@ def record_event(
     )
     db.commit()
     db.refresh(incident)
+    # Broadcast new incident
+    _deliver(
+        db,
+        incident,
+        {
+            "incident_id": incident.id,
+            "camera_id": incident.camera_id,
+            "event_type": incident.event_type,
+            "severity": incident.severity,
+            "confidence": round(incident.confidence, 4),
+            "timestamp": incident.last_seen_at.isoformat() if incident.last_seen_at else None,
+            "snapshot_path": incident.snapshot_path,
+            "message": f"{incident.event_type} confirmed ({event.hits} hits)",
+        },
+        ws_event="new_incident",
+    )
     return incident, True
 
 
@@ -187,6 +273,7 @@ def acknowledge(db: Session, incident: Incident, user: User, ip: str | None = No
     _audit(db, incident, "incident.acknowledged", user, {"camera": incident.camera_name}, ip)
     db.commit()
     db.refresh(incident)
+    _publish_ws(incident, "update_incident")
     return incident
 
 
@@ -207,6 +294,7 @@ def assign(
     _audit(db, incident, "incident.assigned", user, {"assignee": assignee.email}, ip)
     db.commit()
     db.refresh(incident)
+    _publish_ws(incident, "update_incident")
     return incident
 
 
@@ -224,6 +312,7 @@ def escalate(
     _audit(db, incident, "incident.escalated", user, {"reason": reason}, ip)
     db.commit()
     db.refresh(incident)
+    _publish_ws(incident, "update_incident")
     return incident
 
 
@@ -257,6 +346,7 @@ def resolve(
     )
     db.commit()
     db.refresh(incident)
+    _publish_ws(incident, "update_incident")
     return incident
 
 

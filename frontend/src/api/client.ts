@@ -95,7 +95,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   const access = tokenStore.access();
   if (access) headers.set("Authorization", `Bearer ${access}`);
-  if (init.body && !headers.has("Content-Type")) {
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   return fetch(`${API_BASE}${path}`, { ...init, headers });
@@ -136,6 +136,28 @@ export const api = {
     request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
   delete: (path: string) => request<void>(path, { method: "DELETE" }),
 };
+
+/** Multipart upload with the same bearer/refresh handling as JSON calls. */
+export async function postForm<T>(path: string, form: FormData): Promise<T> {
+  let response = await send(path, { method: "POST", body: form });
+
+  if (response.status === 401 && tokenStore.refresh()) {
+    const refreshed = await ensureRefresh();
+    if (refreshed) {
+      response = await send(path, { method: "POST", body: form });
+    } else {
+      tokenStore.clear();
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
+  }
+
+  const text = await response.text();
+  const body: unknown = text ? JSON.parse(text) : null;
+  if (!response.ok) {
+    throw toApiError(response.status, body);
+  }
+  return body as T;
+}
 
 /**
  * Fetch a binary resource with the same bearer/refresh handling as JSON calls.

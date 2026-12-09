@@ -43,10 +43,14 @@ class Settings(BaseSettings):
     seed_responder_email: str = "responder@demo.local"
 
     telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
     ntfy_topic: str = ""
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_from: str = "alerts@demo.local"
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_recipients: str = ""
 
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:4b"
@@ -98,6 +102,17 @@ class Settings(BaseSettings):
     verification_patch: int = 24
     verification_min_change: float = 0.035
     verification_samples: int = 2
+
+    # CCTV simulation lab (FFmpeg -> MediaMTX -> normal RTSP ingestion).
+    # Only used by the simulation service; a real camera never touches this.
+    simulation_enabled: bool = True
+    ffmpeg_binary: str = ""
+    ffprobe_binary: str = ""
+    mediamtx_host: str = "127.0.0.1"
+    mediamtx_rtsp_port: int = 8554
+    simulation_stream_prefix: str = "sim"
+    simulation_start_timeout_seconds: float = 12.0
+    simulation_max_streams: int = 16
 
     # Schema. Dev default runs Alembic; tests switch this off and use create_all.
     migrations_enabled: bool = True

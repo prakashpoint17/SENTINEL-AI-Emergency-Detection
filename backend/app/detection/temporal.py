@@ -14,6 +14,7 @@ future plugin (fall, fight, accident).
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -87,8 +88,19 @@ class TemporalFilter:
         self._tracks: dict[tuple[str, str], _Track] = {}
 
     def update(
-        self, detections: list[Detection], *, now: datetime | None = None
+        self,
+        detections: list[Detection],
+        *,
+        now: datetime | None = None,
+        camera_ids: Iterable[str] | None = None,
     ) -> list[ConfirmedEvent]:
+        """Record one sampled frame's detections and return newly confirmed events.
+
+        `camera_ids` scopes the sweep to given cameras. Without it every tracked
+        (camera, event_type) key absent from `detections` counts as "not seen",
+        so one camera's tick would reset another camera's counters. The
+        perception loop passes the camera it is currently processing.
+        """
         observed_at = now or datetime.now(UTC)
         observed: dict[tuple[str, str], Detection] = {
             (item.camera_id, item.event_type): item
@@ -96,8 +108,14 @@ class TemporalFilter:
             if item.confidence >= self.policy.min_confidence
         }
 
+        if camera_ids is None:
+            keys = set(observed) | set(self._tracks)
+        else:
+            scope = set(camera_ids)
+            keys = {key for key in set(observed) | set(self._tracks) if key[0] in scope}
+
         confirmed: list[ConfirmedEvent] = []
-        for key in set(observed) | set(self._tracks):
+        for key in keys:
             detection = observed.get(key)
             track = self._tracks.get(key)
             if track is None:

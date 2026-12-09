@@ -380,6 +380,23 @@ def test_cameras_are_tracked_independently():
     assert [item.camera_id for item in confirmed] == ["CAM-2"]
 
 
+def test_camera_scope_does_not_reset_other_cameras():
+    """Regression: a scoped tick for one camera must not count as a miss for another."""
+    filter_ = TemporalFilter(TemporalPolicy(min_hits=3, window=5, cooldown_seconds=0))
+
+    confirmed = []
+    for index in range(3):
+        now = NOW + timedelta(seconds=index)
+        # CAM-2 is evaluated first with no detections; that silence must not
+        # touch CAM-1's hit counter.
+        filter_.update([], now=now, camera_ids=["CAM-2"])
+        confirmed.extend(
+            filter_.update([detection(camera_id="CAM-1")], now=now, camera_ids=["CAM-1"])
+        )
+
+    assert [item.camera_id for item in confirmed] == ["CAM-1"]
+
+
 def test_low_confidence_detections_never_count():
     filter_ = TemporalFilter(TemporalPolicy(min_hits=1, window=2, min_confidence=0.5))
 

@@ -7,6 +7,7 @@ string, so access tokens never land in request logs or browser history.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
 
 import cv2
@@ -84,18 +85,27 @@ def _authorize(token: str) -> bool:
         return has_capability(user.role, "camera:read")
 
 
+async def _close_quietly(websocket: WebSocket, code: int = 4401) -> None:
+    """Close a socket that may already be gone; page navigation aborts are normal."""
+    with contextlib.suppress(WebSocketDisconnect, RuntimeError):
+        await websocket.close(code=code)
+
+
 @router.websocket("/{camera_id}/preview")
 async def camera_preview(websocket: WebSocket, camera_id: str) -> None:
     await websocket.accept()
     try:
         handshake = await asyncio.wait_for(websocket.receive_json(), timeout=AUTH_TIMEOUT_SECONDS)
-    except (TimeoutError, WebSocketDisconnect):
-        await websocket.close(code=4401)
+    except TimeoutError:
+        await _close_quietly(websocket)
+        return
+    except WebSocketDisconnect:
+        # The tab was closed or navigated away before authenticating.
         return
 
     token = handshake.get("token") if isinstance(handshake, dict) else None
     if not isinstance(token, str) or not _authorize(token):
-        await websocket.close(code=4401)
+        await _close_quietly(websocket)
         return
 
     supervisor = get_supervisor()

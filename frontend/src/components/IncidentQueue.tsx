@@ -20,7 +20,7 @@ function IncidentRow({ incident }: { incident: Incident }) {
   return (
     <Box
       component={RouterLink}
-      to={`/alerts?incident=${incident.id}`}
+      to={`/incidents/${incident.id}`}
       sx={{
         display: "block",
         px: 2,
@@ -95,7 +95,7 @@ export function IncidentQueue() {
         </Stack>
         <Typography
           component={RouterLink}
-          to="/alerts"
+          to="/incidents"
           sx={{
             fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
             fontSize: 11,
@@ -153,7 +153,7 @@ export function IncidentQueue() {
         </Typography>
         <Link
           component={RouterLink}
-          to="/alerts"
+          to="/incidents"
           underline="hover"
           sx={{ fontSize: 11, color: "text.secondary", whiteSpace: "nowrap" }}
         >

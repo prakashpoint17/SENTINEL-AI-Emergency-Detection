@@ -123,3 +123,13 @@ def test_preview_socket_rejects_anonymous(client, admin_headers):
         socket.send_json({"type": "auth", "token": "not-a-token"})
         socket.receive_json()
     assert error.value.code == 4401
+
+
+def test_preview_socket_handles_client_leaving_before_auth(client, admin_headers):
+    """Navigating away during the handshake must not raise a server error."""
+    camera_id = create_camera(client, admin_headers)
+    with client.websocket_connect(f"{API}/cameras/{camera_id}/preview") as socket:
+        socket.close()
+    # A fresh socket still works after the abandoned handshake.
+    status = client.get(f"{API}/cameras/{camera_id}/status", headers=admin_headers)
+    assert status.status_code == 200

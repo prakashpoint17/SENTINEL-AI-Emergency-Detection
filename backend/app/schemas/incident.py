@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.admin import NotificationDeliveryOut
+
 Status = Literal["open", "acknowledged", "assigned", "escalated", "resolved"]
 Severity = Literal["info", "warning", "critical"]
 
@@ -62,6 +64,7 @@ class IncidentTransitionOut(BaseModel):
 
 class IncidentDetail(IncidentOut):
     history: list[IncidentTransitionOut] = Field(default_factory=list)
+    notifications: list[NotificationDeliveryOut] = Field(default_factory=list)
     false_alarm: bool = False
 
 

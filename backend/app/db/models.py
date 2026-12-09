@@ -75,6 +75,9 @@ class Camera(Base):
     floor: Mapped[str] = mapped_column(String(40), default="")
     zone: Mapped[str] = mapped_column(String(80), default="")
     source_type: Mapped[str] = mapped_column(String(20), default="rtsp")
+    # "physical" for a real IP camera, "simulated" for the simulation lab.
+    # Purely descriptive: both go through the same ingestion pipeline.
+    origin: Mapped[str] = mapped_column(String(16), default="physical")
     stream_url_enc: Mapped[str | None] = mapped_column(Text, default=None)
     loop: Mapped[bool] = mapped_column(Boolean, default=False)
     fps_target: Mapped[int] = mapped_column(Integer, default=10)
@@ -149,6 +152,21 @@ class IncidentTransition(Base):
     to_status: Mapped[str] = mapped_column(String(16))
     actor: Mapped[str] = mapped_column(String(255), default="system")
     reason: Mapped[str | None] = mapped_column(Text, default=None)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
+
+
+class NotificationLog(Base):
+    """Result of one outbound alert attempt, for the operator-facing delivery log."""
+
+    __tablename__ = "notification_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    incident_id: Mapped[str | None] = mapped_column(
+        ForeignKey("incidents.id", ondelete="SET NULL"), default=None, index=True
+    )
+    channel: Mapped[str] = mapped_column(String(20), index=True)
+    success: Mapped[bool] = mapped_column(Boolean, default=False)
+    detail: Mapped[str | None] = mapped_column(String(255), default=None)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
 
 

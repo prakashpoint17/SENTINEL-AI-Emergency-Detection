@@ -1,8 +1,8 @@
 :root {
-  --signal: #c9342b;
-  --amber: #b37400;
-  --ink: #16191b;
-  --concrete: #d8dddf;
+  --signal: #ef4444;
+  --amber: #f59e0b;
+  --ink: #f1f5f9;
+  --concrete: #273443;
 }
 
 * {
@@ -17,11 +17,35 @@ body,
 
 body {
   margin: 0;
+  background-color: #0b1018;
+  color: #f1f5f9;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: rgba(201, 52, 43, 0.18);
+  background: rgba(239, 68, 68, 0.28);
+  color: #ffffff;
+}
+
+/* Slim, calm scrollbars for dense operational tables. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #273443 transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #273443;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #38495c;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 /* The one motion moment: the tally lights once on the login screen. */
@@ -40,8 +64,55 @@ body {
   animation: tally-light 700ms cubic-bezier(0.2, 0.7, 0.2, 1) 180ms both;
 }
 
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+  }
+}
+
+.live-pulse {
+  animation: pulse-ring 1.8s infinite;
+}
+
+@media print {
+  /* Analytics reports print as a clean document, not a screenshot of the console. */
+  body,
+  html,
+  #root {
+    height: auto !important;
+    background: #ffffff !important;
+  }
+  .app-shell,
+  .app-column {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  header,
+  nav,
+  aside {
+    display: none !important;
+  }
+  main {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+  }
+  a[href]::after {
+    content: "";
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tally-ignition {
+  .tally-ignition,
+  .live-pulse {
     animation: none;
     background-color: var(--signal);
     border-color: var(--signal);

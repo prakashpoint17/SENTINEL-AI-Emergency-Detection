@@ -101,3 +101,68 @@ def test_logout_is_audited(client, admin_headers):
     with SessionLocal() as db:
         rows = db.scalars(select(AuditLog).where(AuditLog.action == "auth.logout")).all()
     assert len(rows) == 1
+
+
+def test_password_reset_rotates_password_and_cannot_be_replayed(client):
+    requested = client.post(
+        f"{API}/auth/forgot-password",
+        json={"email": "operator@demo.local"},
+    )
+    assert requested.status_code == 202
+    reset_token = requested.json()["reset_token"]
+    assert reset_token
+
+    reset = client.post(
+        f"{API}/auth/reset-password",
+        json={"token": reset_token, "new_password": "RotatedPass123!"},
+    )
+    assert reset.status_code == 200
+    assert reset.json()["status"] == "password_updated"
+
+    rejected = client.post(
+        f"{API}/auth/login",
+        json={"email": "operator@demo.local", "password": SEED_PASSWORD},
+    )
+    assert rejected.status_code == 401
+
+    tokens = login(client, "operator@demo.local", "RotatedPass123!")
+    assert tokens["user"]["email"] == "operator@demo.local"
+
+    replay = client.post(
+        f"{API}/auth/reset-password",
+        json={"token": reset_token, "new_password": "AnotherPass123!"},
+    )
+    assert replay.status_code == 401
+    assert replay.json()["detail"]["code"] == "auth.invalid_reset"
+
+
+def test_reset_password_rejects_invalid_token(client):
+    response = client.post(
+        f"{API}/auth/reset-password",
+        json={"token": "x" * 40, "new_password": "RotatedPass123!"},
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "auth.invalid_reset"
+
+
+def test_change_password_checks_current_password(client, admin_headers):
+    rejected = client.post(
+        f"{API}/auth/change-password",
+        headers=admin_headers,
+        json={"current_password": "wrong-password", "new_password": "RotatedPass123!"},
+    )
+    assert rejected.status_code == 400
+    assert rejected.json()["detail"]["code"] == "auth.bad_password"
+
+    updated = client.post(
+        f"{API}/auth/change-password",
+        headers=admin_headers,
+        json={"current_password": SEED_PASSWORD, "new_password": "RotatedPass123!"},
+    )
+    assert updated.status_code == 204
+
+    login(client, "admin@demo.local", "RotatedPass123!")
+    with SessionLocal() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.action == "auth.password_changed")).all()
+    assert len(rows) == 1
+    assert rows[0].actor_email == "admin@demo.local"
