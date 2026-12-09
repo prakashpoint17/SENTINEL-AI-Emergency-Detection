@@ -314,7 +314,7 @@ def test_registry_unknown_module_raises():
 
 def test_build_registry_does_not_load_the_checkpoint():
     registry = build_registry()
-    assert registry.module_keys() == ["fire_smoke", "fall", "violence", "accident"]
+    assert registry.module_keys() == ["fire_smoke", "fall", "violence", "accident", "panic"]
     assert registry.health()["fire_smoke"]["loaded"] is False
     assert registry.health()["fall"]["loaded"] is False
     assert registry.health()["violence"]["loaded"] is False

@@ -25,6 +25,7 @@ from sqlalchemy import select
 from app.core.config import Settings, get_settings
 from app.db.models import Camera
 from app.db.session import SessionLocal
+from app.detection.autotune import FalseAlarmTracker
 from app.detection.base import Detection, DetectorUnavailable, InferenceError
 from app.detection.registry import PluginRegistry, build_registry
 from app.detection.temporal import TemporalFilter, TemporalPolicy
@@ -88,6 +89,7 @@ class PerceptionSupervisor:
             )
         self._ingest = ingest or get_supervisor()
         self._write_snapshot = snapshot_writer or write_snapshot
+        self._false_alarms = FalseAlarmTracker()
 
         self._lock = threading.RLock()
         self._cameras: dict[str, _CameraState] = {}
@@ -190,6 +192,7 @@ class PerceptionSupervisor:
 
         observed_at = datetime.now(UTC)
         seen_types: set[str] = set()
+        evaluated_types: set[str] = set()
         motion_checked: set[str] = set()
         motion_ok: dict[str, bool] = {}
         batch: list[Detection] = []
@@ -221,6 +224,9 @@ class PerceptionSupervisor:
                 self._record_error(state, exc)
                 continue
 
+            class_map = plugin.health().get("class_map") or {}
+            evaluated_types.update(class_map.values() if class_map else [module_key])
+
             if detections:
                 state.detections += len(detections)
                 state.last_error = None
@@ -244,7 +250,10 @@ class PerceptionSupervisor:
         # `min_hits` consecutive hits; scoping also stops cameras resetting each
         # other's counters.
         for event in self._temporal.update(
-            batch, now=observed_at, camera_ids=[camera_id]
+            batch,
+            now=observed_at,
+            camera_ids=[camera_id],
+            evaluated_event_types=evaluated_types,
         ):
             state.confirmed += 1
             if (
@@ -302,6 +311,10 @@ class PerceptionSupervisor:
 
     # -- inspection --------------------------------------------------------
 
+    def record_false_alarm(self, event_type: str) -> dict[str, Any]:
+        """Track an operator-confirmed false alarm and auto-tune thresholds if noisy."""
+        return self._false_alarms.record(event_type, registry=self._registry)
+
     def module_keys(self) -> list[str]:
         """Registered detector module keys, in registration order."""
         return self._registry.module_keys()
@@ -334,6 +347,7 @@ class PerceptionSupervisor:
             "plugins": self._registry.health(),
             "temporal": self._temporal.state(),
             "verifier": self._verifier.state() if self._verifier is not None else {},
+            "false_alarms": self._false_alarms.state(),
         }
 
 

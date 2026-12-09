@@ -18,6 +18,7 @@ from app.detection.accident import AccidentDetector
 from app.detection.base import Detection, DetectorPlugin
 from app.detection.fall import FallDetector
 from app.detection.fire import FireSmokeDetector
+from app.detection.panic import PanicDetector
 from app.detection.violence import ViolenceDetector
 from app.ingest.frame import Frame
 
@@ -86,4 +87,5 @@ def build_registry(settings: Settings | None = None) -> PluginRegistry:
     registry.register(FallDetector.from_settings(settings))
     registry.register(ViolenceDetector.from_settings(settings))
     registry.register(AccidentDetector.from_settings(settings))
+    registry.register(PanicDetector.from_settings(settings))
     return registry

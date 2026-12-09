@@ -154,3 +154,9 @@ reported only where measured; unmeasured metrics are marked "not evaluated".
 
 Ultralytics YOLO is AGPL-3.0; several action-recognition checkpoints are
 CC BY-NC. Datasets used for evaluation are research-only. See `docs/`.
+
+# To stop server 
+> cd E:\projects\emergency_detector_cctv
+```
+docker compose down
+```

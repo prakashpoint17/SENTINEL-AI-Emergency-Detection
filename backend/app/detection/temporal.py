@@ -93,13 +93,14 @@ class TemporalFilter:
         *,
         now: datetime | None = None,
         camera_ids: Iterable[str] | None = None,
+        evaluated_event_types: Iterable[str] | None = None,
     ) -> list[ConfirmedEvent]:
         """Record one sampled frame's detections and return newly confirmed events.
 
-        `camera_ids` scopes the sweep to given cameras. Without it every tracked
-        (camera, event_type) key absent from `detections` counts as "not seen",
-        so one camera's tick would reset another camera's counters. The
-        perception loop passes the camera it is currently processing.
+        `camera_ids` scopes the sweep to given cameras. `evaluated_event_types`
+        scopes misses to only the event types whose plugins actually ran on this
+        tick, so slower-interval plugins (like accident/violence) are not reset
+        when faster plugins run between their intervals.
         """
         observed_at = now or datetime.now(UTC)
         observed: dict[tuple[str, str], Detection] = {
@@ -113,6 +114,10 @@ class TemporalFilter:
         else:
             scope = set(camera_ids)
             keys = {key for key in set(observed) | set(self._tracks) if key[0] in scope}
+
+        if evaluated_event_types is not None:
+            evaluated = set(evaluated_event_types)
+            keys = {key for key in keys if key in observed or key[1] in evaluated}
 
         confirmed: list[ConfirmedEvent] = []
         for key in keys:

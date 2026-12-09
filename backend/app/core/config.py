@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     accident_imgsz: int = 640
     accident_min_interval_seconds: float = 3.0
 
+    panic_confidence: float = 0.55
+    panic_min_interval_seconds: float = 0.5
+
     # Temporal verification, separate from inference.
     detection_confirm_hits: int = 3
     detection_window: int = 5

@@ -344,6 +344,11 @@ def resolve(
         {"note": note, "false_alarm": false_alarm},
         ip,
     )
+    if false_alarm:
+        with contextlib.suppress(Exception):
+            from app.pipeline.perception import get_perception
+
+            get_perception().record_false_alarm(incident.event_type)
     db.commit()
     db.refresh(incident)
     _publish_ws(incident, "update_incident")

@@ -64,8 +64,8 @@ services:
       MEDIAMTX_RTSP_PORT: 8554
       FFMPEG_BINARY: ffmpeg
       FFPROBE_BINARY: ffprobe
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
       DATA_DIR: /app/data
       EVIDENCE_DIR: /app/data/evidence
       REDIS_URL: redis://redis:6379/0

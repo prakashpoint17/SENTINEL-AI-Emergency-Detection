@@ -58,9 +58,14 @@ def test_channels(channel: str = "all") -> dict[str, bool]:
     if channel in ("all", "ntfy"):
         results["ntfy"] = ntfy_publish(message, settings.ntfy_topic)
     if channel in ("all", "smtp"):
+        recipients = [
+            addr.strip()
+            for addr in settings.smtp_recipients.split(",")
+            if addr.strip()
+        ] or [settings.smtp_from]
         results["smtp"] = smtp_send(
             subject="SENTINEL AI test notification",
             body=message,
-            to_emails=[settings.smtp_from],
+            to_emails=recipients,
         )
     return results
