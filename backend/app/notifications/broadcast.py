@@ -56,10 +56,10 @@ def broadcast_incident(incident: dict[str, Any]) -> dict[str, bool]:
         for addr in settings.smtp_recipients.split(",")
         if addr.strip()
     ] or [settings.smtp_from]
+    sanitized = message.replace("*", "").replace("`", "")
     parts["smtp"] = smtp_send(
         subject=f"[SENTINEL AI] {severity}: {event_type} on {camera_name}",
-        body=f"{message.replace('*', '').replace('`', '')}\n\nPayload:\n{json.dumps(incident, indent=2)}",
+        body=f"{sanitized}\n\nPayload:\n{json.dumps(incident, indent=2)}",
         to_emails=recipients,
     )
-
     return parts
