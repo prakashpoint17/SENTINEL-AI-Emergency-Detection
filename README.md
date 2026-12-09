@@ -40,6 +40,8 @@ Seeded users (password from `SEED_PASSWORD`):
 
 ## Run the console
 
+**Click the `starter.bat` file**
+
 ```powershell
 # terminal 1 — API
 uv run uvicorn app.main:app --reload --app-dir backend --port 8000
