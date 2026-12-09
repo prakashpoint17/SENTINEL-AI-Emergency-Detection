@@ -17,6 +17,8 @@ import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
 import EmergencyOutlinedIcon from "@mui/icons-material/EmergencyOutlined";
 import ReportProblemOutlinedIcon from "@mui/icons-material/ReportProblemOutlined";
 import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
+import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
+import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import {
   Area,
   AreaChart,
@@ -192,6 +194,20 @@ export function Overview() {
             >
               Refresh
             </Button>
+            {can(user?.role, "camera:write") && (
+              <Button
+                size="small"
+                variant="outlined"
+                component="a"
+                href="/simulation/lab"
+                target="_blank"
+                rel="noopener noreferrer"
+                startIcon={<ScienceOutlinedIcon />}
+                endIcon={<OpenInNewRoundedIcon sx={{ fontSize: 14 }} />}
+              >
+                Simulation lab
+              </Button>
+            )}
             <Button
               size="small"
               variant="contained"

@@ -5,7 +5,6 @@ import { Link as RouterLink, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useHealth } from "../api/useHealth";
 import { useIncidents } from "../api/useIncidents";
-import { Tally } from "./Tally";
 
 const TITLES: Array<[RegExp, string]> = [
   [/^\/$/, "Command centre"],
@@ -55,7 +54,6 @@ export function TopBar({ onOpenMenu }: { onOpenMenu?: () => void }) {
 
   const statusCopy =
     online === null ? "Checking" : online ? "System online" : "API unreachable";
-  const tally = online === null ? "idle" : online ? "live" : "degraded";
 
   return (
     <Box
@@ -118,7 +116,18 @@ export function TopBar({ onOpenMenu }: { onOpenMenu?: () => void }) {
               : "API unreachable"
         }
       >
-        <Tally state={tally} size={8} label={statusCopy} />
+        <Box
+          component="span"
+          aria-hidden="true"
+          sx={{
+            width: 8,
+            height: 8,
+            borderRadius: "50%",
+            bgcolor: online ? "#22C55E" : online === false ? "#EF4444" : "#9AA9BA",
+            boxShadow: online ? "0 0 8px rgba(34,197,94,0.65)" : undefined,
+            flex: "0 0 auto",
+          }}
+        />
         <Typography
           noWrap
           sx={{

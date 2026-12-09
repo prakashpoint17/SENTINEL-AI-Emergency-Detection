@@ -17,6 +17,7 @@ import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
 import AssignmentIndOutlinedIcon from "@mui/icons-material/AssignmentIndOutlined";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 import type { SvgIconComponent } from "@mui/icons-material";
@@ -31,6 +32,7 @@ interface NavItem {
   icon: SvgIconComponent;
   capability?: Capability;
   end?: boolean;
+  newTab?: boolean;
 }
 
 interface NavGroup {
@@ -61,7 +63,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { to: "/models", label: "AI Models", icon: MemoryOutlinedIcon, capability: "admin:read" },
       { to: "/analytics", label: "Analytics", icon: InsightsOutlinedIcon, capability: "analytics:read" },
-      { to: "/simulation/lab", label: "Simulation lab", icon: ScienceOutlinedIcon, capability: "camera:write" },
+      { to: "/simulation/lab", label: "Simulation lab", icon: ScienceOutlinedIcon, capability: "camera:write", newTab: true },
       { to: "/detection/config", label: "Detection Config", icon: SettingsOutlinedIcon, capability: "admin:read" },
     ],
   },
@@ -198,7 +200,49 @@ export function RailContent({
               const Icon = item.icon;
               const badgeCount =
                 item.to === "/incidents" ? activeCount : item.to === "/alerts" ? criticalCount : 0;
-              const link = (
+              const link = item.newTab ? (
+                <Box
+                  key={item.to}
+                  component="a"
+                  href={item.to}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onNavigate}
+                  sx={{
+                    position: "relative",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.5,
+                    height: 38,
+                    mx: collapsed ? 1.5 : 1.25,
+                    px: collapsed ? 1.1 : 1.25,
+                    borderRadius: 1.5,
+                    color: "#9AA9BA",
+                    textDecoration: "none",
+                    fontSize: 13,
+                    fontWeight: 500,
+                    border: "1px solid transparent",
+                    "&:hover": { bgcolor: "rgba(255,255,255,0.05)", color: "#FFFFFF" },
+                  }}
+                >
+                  <Icon sx={{ fontSize: 18, flex: "0 0 auto" }} />
+                  {!collapsed && (
+                    <Box
+                      component="span"
+                      sx={{
+                        flex: 1,
+                        minWidth: 0,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {item.label}
+                    </Box>
+                  )}
+                  {!collapsed && <OpenInNewRoundedIcon sx={{ fontSize: 14, opacity: 0.7 }} />}
+                </Box>
+              ) : (
                 <Box
                   key={item.to}
                   component={RouterLink}
