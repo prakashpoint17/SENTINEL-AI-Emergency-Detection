@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
-import { Avatar, Badge as MuiBadge, Box, Button, Divider, IconButton, Stack, Typography } from "@mui/material";
+import { useEffect, useRef, useState } from "react";
+import { Avatar, Badge as MuiBadge, Box, Button, Divider, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import NotificationsNoneOutlinedIcon from "@mui/icons-material/NotificationsNoneOutlined";
+import VolumeUpOutlinedIcon from "@mui/icons-material/VolumeUpOutlined";
+import VolumeOffOutlinedIcon from "@mui/icons-material/VolumeOffOutlined";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useHealth } from "../api/useHealth";
@@ -45,12 +47,46 @@ function useClock(): string {
   return `${datePart}  ${timePart}`;
 }
 
+function playAlertChime() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    for (const [offset, freq] of [[0, 880], [0.16, 1174.66]] as const) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + offset);
+      gain.gain.setValueAtTime(0.08, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.15);
+    }
+    window.setTimeout(() => void ctx.close(), 500);
+  } catch {
+    // Ignore autoplay restrictions before user interaction.
+  }
+}
+
 export function TopBar({ onOpenMenu }: { onOpenMenu?: () => void }) {
   const { user, signOut } = useAuth();
   const { pathname } = useLocation();
   const { online } = useHealth();
   const { incidents } = useIncidents({ active: true, limit: 20, pollMs: 15_000 });
   const clock = useClock();
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const prevCountRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const prev = prevCountRef.current;
+    prevCountRef.current = incidents.length;
+    if (prev !== null && incidents.length > prev && soundEnabled) {
+      playAlertChime();
+    }
+  }, [incidents.length, soundEnabled]);
 
   const statusCopy =
     online === null ? "Checking" : online ? "System online" : "API unreachable";
@@ -152,6 +188,17 @@ export function TopBar({ onOpenMenu }: { onOpenMenu?: () => void }) {
       >
         {clock}
       </Typography>
+
+      <Tooltip title={soundEnabled ? "Mute alert chime" : "Unmute alert chime"}>
+        <IconButton
+          size="small"
+          aria-label={soundEnabled ? "Mute alert chime" : "Unmute alert chime"}
+          onClick={() => setSoundEnabled((prev) => !prev)}
+          sx={{ color: soundEnabled ? "text.secondary" : "text.disabled", "&:hover": { color: "text.primary" } }}
+        >
+          {soundEnabled ? <VolumeUpOutlinedIcon fontSize="small" /> : <VolumeOffOutlinedIcon fontSize="small" />}
+        </IconButton>
+      </Tooltip>
 
       <IconButton
         component={RouterLink}

@@ -28,7 +28,7 @@ from app.schemas.incident import (
     ResolveIn,
 )
 from app.services import incidents as service
-from app.services.evidence import snapshot_file
+from app.services.evidence import clip_file, snapshot_file
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
@@ -42,15 +42,23 @@ def _snapshot_url(incident: Incident) -> str | None:
     return f"/incidents/{incident.id}/snapshot"
 
 
+def _clip_url(incident: Incident) -> str | None:
+    if not incident.clip_path:
+        return None
+    return f"/incidents/{incident.id}/clip"
+
+
 def _serialize(incident: Incident) -> IncidentOut:
     payload = IncidentOut.model_validate(incident)
     payload.snapshot_url = _snapshot_url(incident)
+    payload.clip_url = _clip_url(incident)
     return payload
 
 
 def _detail(db: Session, incident: Incident) -> IncidentDetail:
     payload = IncidentDetail.model_validate(incident)
     payload.snapshot_url = _snapshot_url(incident)
+    payload.clip_url = _clip_url(incident)
     payload.history = [
         IncidentTransitionOut.model_validate(row) for row in service.history(db, incident.id)
     ]
@@ -167,6 +175,23 @@ def incident_snapshot(
     return FileResponse(
         path,
         media_type="image/jpeg",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/{incident_id}/clip")
+def incident_clip(
+    incident_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_capability("incident:read")),
+) -> Response:
+    incident = _scoped_or_404(db, incident_id, user)
+    path = clip_file(incident.clip_path)
+    if path is None:
+        raise api_error(404, "incident.no_clip", "No evidence video clip is available")
+    return FileResponse(
+        path,
+        media_type="video/mp4",
         headers={"Cache-Control": "no-store"},
     )
 

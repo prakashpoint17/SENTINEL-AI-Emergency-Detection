@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     fall_model_dir: Path = BASE_DIR / "backend" / "models" / "fall" / "nano"
     fall_model_name: str = "simuletic/fall-detector-dfine-nano"
     fall_confidence: float = 0.50
-    fall_min_interval_seconds: float = 1.0
+    fall_min_interval_seconds: float = 0.5
 
     violence_model_path: Path = (
         BASE_DIR / "backend" / "models" / "violence" / "final_x3d_realtime.pt"

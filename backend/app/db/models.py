@@ -116,6 +116,7 @@ class Incident(Base):
     detection_count: Mapped[int] = mapped_column(Integer, default=1)
     box: Mapped[dict | None] = mapped_column(JSON, default=None)
     snapshot_path: Mapped[str | None] = mapped_column(Text, default=None)
+    clip_path: Mapped[str | None] = mapped_column(Text, default=None)
 
     first_seen_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=utcnow)

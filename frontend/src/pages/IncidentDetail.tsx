@@ -53,6 +53,7 @@ export function IncidentDetailPage() {
 
   const [snapshotUrl, setSnapshotUrl] = useState<string | null>(null);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
+  const [clipUrl, setClipUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [assignee, setAssignee] = useState("");
@@ -61,6 +62,29 @@ export function IncidentDetailPage() {
   const [falseAlarm, setFalseAlarm] = useState(false);
 
   const snapshotPath = detail?.snapshot_url ?? null;
+  const clipPath = detail?.clip_url ?? null;
+
+  useEffect(() => {
+    let url: string | null = null;
+    let cancelled = false;
+    if (!clipPath) {
+      setClipUrl(null);
+      return;
+    }
+    getBlob(clipPath)
+      .then((blob) => {
+        if (cancelled) return;
+        url = URL.createObjectURL(blob);
+        setClipUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setClipUrl(null);
+      });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [clipPath]);
 
   useEffect(() => {
     let url: string | null = null;
@@ -220,6 +244,27 @@ export function IncidentDetailPage() {
                   : "No snapshot was stored for this incident."}
             </Box>
           )}
+          {clipUrl && (
+            <Box sx={{ mt: 2 }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, mb: 0.75, color: "text.secondary" }}>
+                Evidence video clip (rolling buffer)
+              </Typography>
+              <Box
+                component="video"
+                src={clipUrl}
+                controls
+                playsInline
+                sx={{
+                  width: "100%",
+                  display: "block",
+                  borderRadius: 1,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  bgcolor: "#000",
+                }}
+              />
+            </Box>
+          )}
           <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} flexWrap="wrap" useFlexGap>
             <Button
               size="small"
@@ -237,6 +282,17 @@ export function IncidentDetailPage() {
             >
               Live monitoring
             </Button>
+            {clipUrl && (
+              <Button
+                size="small"
+                variant="outlined"
+                component="a"
+                href={clipUrl}
+                download={`incident-${detail.id.slice(0, 8)}.mp4`}
+              >
+                Download clip
+              </Button>
+            )}
           </Stack>
         </SectionCard>
 

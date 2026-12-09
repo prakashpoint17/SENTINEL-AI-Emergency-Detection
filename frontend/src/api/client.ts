@@ -119,7 +119,12 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   }
 
   const text = await response.text();
-  const body: unknown = text ? JSON.parse(text) : null;
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = text;
+  }
 
   if (!response.ok) {
     throw toApiError(response.status, body);
@@ -152,7 +157,12 @@ export async function postForm<T>(path: string, form: FormData): Promise<T> {
   }
 
   const text = await response.text();
-  const body: unknown = text ? JSON.parse(text) : null;
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = text;
+  }
   if (!response.ok) {
     throw toApiError(response.status, body);
   }

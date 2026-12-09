@@ -28,6 +28,7 @@ class IncidentOut(BaseModel):
     detection_count: int
     box: dict | None
     snapshot_url: str | None = None
+    clip_url: str | None = None
 
     first_seen_at: datetime
     last_seen_at: datetime

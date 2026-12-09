@@ -125,6 +125,7 @@ def record_event(
     event: ConfirmedEvent,
     camera: Camera | None,
     snapshot_factory: Callable[[str], str | None] | None = None,
+    clip_factory: Callable[[str], str | None] | None = None,
 ) -> tuple[Incident, bool]:
     """Merge into the open incident for this camera/event, or open a new one.
 
@@ -175,6 +176,7 @@ def record_event(
 
     incident_id = new_id()
     snapshot_path = snapshot_factory(incident_id) if snapshot_factory else None
+    clip_path = clip_factory(incident_id) if clip_factory else None
     incident = Incident(
         id=incident_id,
         camera_id=event.camera_id,
@@ -188,6 +190,7 @@ def record_event(
         detection_count=1,
         box=box,
         snapshot_path=snapshot_path,
+        clip_path=clip_path,
         first_seen_at=event.first_seen,
         last_seen_at=event.last_seen,
     )

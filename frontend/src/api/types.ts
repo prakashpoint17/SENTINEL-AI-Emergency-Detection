@@ -83,6 +83,7 @@ export interface Incident {
   detection_count: number;
   box: Record<string, number> | null;
   snapshot_url: string | null;
+  clip_url?: string | null;
   first_seen_at: string;
   last_seen_at: string;
   acked_at: string | null;

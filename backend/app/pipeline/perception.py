@@ -33,7 +33,7 @@ from app.detection.verify import StructuralMotionVerifier, VerificationPolicy
 from app.ingest.frame import Frame
 from app.ingest.supervisor import IngestionSupervisor, get_supervisor
 from app.services import incidents as incident_service
-from app.services.evidence import write_snapshot
+from app.services.evidence import write_clip, write_snapshot
 
 log = logging.getLogger(__name__)
 
@@ -330,8 +330,11 @@ class PerceptionSupervisor:
             state.event_types = seen_types
 
     def _persist(self, event, frame: Frame, camera_id: str) -> None:
+        ring = self._ingest.rings().get(camera_id)
+        buffered = ring.snapshot() if ring is not None else []
         with SessionLocal() as db:
             camera = db.get(Camera, camera_id)
+            fps = float(camera.fps_target) if camera and camera.fps_target else 8.0
             incident, created = incident_service.record_event(
                 db,
                 event=event,
@@ -339,6 +342,13 @@ class PerceptionSupervisor:
                 snapshot_factory=lambda incident_id: self._write_snapshot(
                     frame.image, incident_id, when=event.last_seen
                 ),
+                clip_factory=(
+                    lambda incident_id: write_clip(
+                        buffered, incident_id, fps=fps, when=event.last_seen
+                    )
+                )
+                if len(buffered) >= 2
+                else None,
             )
         state = self._cameras.get(camera_id)
         if state is not None and created:

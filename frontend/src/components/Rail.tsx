@@ -63,7 +63,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { to: "/models", label: "AI Models", icon: MemoryOutlinedIcon, capability: "admin:read" },
       { to: "/analytics", label: "Analytics", icon: InsightsOutlinedIcon, capability: "analytics:read" },
-      { to: "/simulation/lab", label: "Simulation lab", icon: ScienceOutlinedIcon, capability: "camera:write", newTab: true },
+      { to: "/simulation/lab", label: "Simulation lab", icon: ScienceOutlinedIcon, capability: "camera:write" },
       { to: "/detection/config", label: "Detection Config", icon: SettingsOutlinedIcon, capability: "admin:read" },
     ],
   },
